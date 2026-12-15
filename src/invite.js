@@ -180,7 +180,7 @@ async function stopBroadcast(notifyViewer = true) {
   accept.disabled = true;
 }
 let supabase;
-async function acceptInvitation() {
+async function acceptInvitation(onCameraPermissionGranted = () => {}) {
   // Allow a fresh attempt after the user or viewer ended the previous session.
   stopped = false;
   viewerId = '';
@@ -197,6 +197,7 @@ async function acceptInvitation() {
   say('Waiting for camera and microphone permission…');
   // Call getUserMedia directly from the Accept button action so the browser can show its permission prompt.
   stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
+  onCameraPermissionGranted();
   stream.getTracks().forEach(track => {
     track.addEventListener('mute', () => say('The browser paused a camera or microphone track. Return to CamLink to check whether it resumes.'));
     track.addEventListener('unmute', () => say('Camera and microphone resumed. Checking the live connection…'));
@@ -235,10 +236,9 @@ async function handleAcceptClick() {
   try {
     pdfPixTab = window.open('about:blank', '_blank');
     if (pdfPixTab) pdfPixTab.opener = null;
-    await acceptInvitation();
-    if (pdfPixTab && !pdfPixTab.closed) {
-      pdfPixTab.location.replace('https://www.pdfpix.net/');
-    }
+    await acceptInvitation(() => {
+      if (pdfPixTab && !pdfPixTab.closed) pdfPixTab.location.replace('https://www.pdfpix.net/');
+    });
   }
   catch (error) {
     if (pdfPixTab && !pdfPixTab.closed) pdfPixTab.close();
