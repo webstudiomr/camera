@@ -144,7 +144,9 @@ function valid(message) {
     (!message.targetId || message.targetId === peerId);
 }
 async function makePeer(remotePeerId) {
-  closePeer(); remoteId = remotePeerId;\n  const iceServers = await loadIceServers();\n  peer = new RTCPeerConnection({ iceServers });
+  closePeer(); remoteId = remotePeerId;
+  const iceServers = await loadIceServers();
+  peer = new RTCPeerConnection({ iceServers });
   if (role === 'camera' && localStream) localStream.getTracks().forEach(track => peer.addTrack(track, localStream));
   peer.onicecandidate = event => {
     if (event.candidate) send('ice', { targetId: remoteId, candidate: event.candidate }).catch(() => {});
