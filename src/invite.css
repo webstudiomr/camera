@@ -23,3 +23,5 @@
 
 .survey-card select{display:block;margin-bottom:12px;min-height:44px}
 .survey-card form button{position:sticky;bottom:8px}
+
+#engagement-panel[hidden]{display:none}
