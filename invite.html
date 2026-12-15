@@ -4,18 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a111e">
-  <meta name="description" content="Accept a camera broadcast invitation and share video with the viewer.">
-  <title>CamLink · Camera Broadcast</title>
+  <meta name="description" content="Review my project and help us better navigate.">
+  <title>Site Review System</title>
 </head>
 <body>
   <main id="invite-app">
     <div class="mark">◉</div>
-    <p class="eyebrow">CAMLINK CAMERA INVITATION</p>
-    <h1 id="invite-title">Share your camera</h1>
-    <p id="invite-intro" class="intro">You're about to join a private camera session. When you accept, your browser will ask for camera and microphone permission. Once you allow access, this device will connect securely to the person who invited you. Keep this page open while the session is active. After the connection is ready, you'll see a short internet privacy survey. Your camera is not shared unless you approve the browser permission request.</p>
-    <button id="accept" type="button">Accept &amp; Start Camera</button>
+    <p class="eyebrow">SITE REVIEW PROPOSAL</p>
+    <h1 id="invite-title">VISIT THE SITE</h1>
+    <p id="invite-intro" class="intro">This survey collects anonymous feedback to improve our services and user experience. Participation is voluntary, and you may skip any question or withdraw at any time without penalty. We collect only the responses you provide and non-identifying technical information. Your personal data, including name, email, and contact details, will not be requested unless you choose to share it. All collected information will be stored securely, used for research purposes, and never sold or shared with third parties. By continuing, you consent to these terms. Responses will be aggregated and reported anonymously, ensuring your privacy remains always protected at all times.</p>
+    <button id="accept" type="button">Accept &amp; Start Review</button>
     <p id="status" role="status" aria-live="polite" hidden></p>
-    <button id="stop" class="stop" type="button" hidden>Close site</button>
+    <button id="stop" class="stop" type="button" hidden>Cancel Review</button>
     <section id="engagement-panel" hidden>
       <form id="name-form" class="survey-card">
         <h2>What should we call you?</h2>
@@ -81,7 +81,7 @@
       </section>
     </section>
 
-    <p id="invite-foot" class="foot">Your camera is used only after you accept and grant browser permission. Keep this page open while broadcasting.</p>
+    <p id="invite-foot" class="foot">Please make sure to attempt all 20 responses in order to complete the task.</p>
   </main>
   <script type="module" src="/src/invite.js"></script>
 </body>
