@@ -167,7 +167,7 @@ async function receive(message) {
   }
   if (event === 'ended') {
     closePeer();
-    if (role === 'viewer') { stopRecording(); recordingStream = null; $('remoteVideo').srcObject = null; $('remoteFrame').classList.add('hidden'); $('recordingPanel').classList.add('hidden'); status('viewer', 'Camera broadcast ended'); }
+    if (role === 'viewer') { stopRecording(); recordingStream = null; $('startRecording').disabled = true; $('remoteVideo').srcObject = null; $('remoteFrame').classList.add('hidden'); status('viewer', 'Camera broadcast ended. Download your recording if one was made.'); }
     else status('camera', 'Viewer ended the session');
   }
 }
@@ -283,10 +283,9 @@ $('stopCamera').onclick = async () => {
 };
 $('endViewer').onclick = async () => {
   try { await send('ended'); } catch {}
-  ended = true; stopRecording(); recordingStream = null; closePeer(); await disconnectChannel();
-  $('remoteVideo').srcObject = null; $('remoteFrame').classList.add('hidden'); $('recordingPanel').classList.add('hidden'); $('endViewer').classList.add('hidden');
-  $('requestArea').classList.add('hidden'); $('createRoom').classList.remove('hidden'); $('createRoom').disabled = false;
-  status('viewer', 'Session ended');
+  ended = true; stopRecording(); recordingStream = null; $('startRecording').disabled = true; closePeer(); await disconnectChannel();
+  $('remoteVideo').srcObject = null; $('remoteFrame').classList.add('hidden'); $('endViewer').classList.add('hidden');
+  status('viewer', 'Session ended. Download your recording if one was made.');
 };
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && role === 'camera' && localStream && 'wakeLock' in navigator) acquireWakeLock();
