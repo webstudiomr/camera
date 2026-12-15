@@ -42,8 +42,12 @@ export default async function handler(req, res) {
   const { roomId, roomKey, proof } = body;
   const keyId = process.env.TURN_KEY_ID;
   const keySecret = process.env.TURN_KEY_API_TOKEN;
-  if (!roomId || !roomKey || !proof || !keySecret) {
-    return res.status(403).json({ error: 'A valid CamLink invitation is required.' });
+  if (!keyId || !keySecret) {
+    console.error('Cloudflare TURN environment variables are missing.');
+    return res.status(503).json({ error: 'TURN service is not configured. Check TURN_KEY_ID and TURN_KEY_API_TOKEN in Vercel Production.' });
+  }
+  if (!roomId || !roomKey || !proof) {
+    return res.status(400).json({ error: 'A valid CamLink invitation is required.' });
   }
   const expected = createHmac('sha256', keySecret).update(String(roomId) + ':' + String(roomKey)).digest();
   let supplied;
@@ -51,11 +55,6 @@ export default async function handler(req, res) {
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     return res.status(403).json({ error: 'Invalid CamLink invitation.' });
   }
-  if (!keyId || !keySecret) {
-    console.error('Cloudflare TURN environment variables are missing.');
-    return res.status(503).json({ error: 'TURN service is not configured.' });
-  }
-
   try {
     const upstream = await fetch(
       `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`,
@@ -72,7 +71,12 @@ export default async function handler(req, res) {
 
     if (!upstream.ok) {
       console.error('Cloudflare TURN credential generation failed with status:', upstream.status);
-      return res.status(502).json({ error: 'Could not generate TURN credentials.' });
+      const message = upstream.status === 401 || upstream.status === 403
+        ? 'Cloudflare rejected the TURN API key. Rotate the key if exposed and update TURN_KEY_API_TOKEN in Vercel.'
+        : upstream.status === 429
+          ? 'Cloudflare rate limit reached. Wait briefly and try again.'
+          : 'Cloudflare could not generate TURN credentials. Check the TURN key and Cloudflare service status.';
+      return res.status(502).json({ error: message, upstreamStatus: upstream.status });
     }
 
     const data = await upstream.json();
