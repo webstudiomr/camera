@@ -97,12 +97,15 @@ async function applyOutgoingQuality(quality = '360p') {
 }
 const fallbackIceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
 async function loadIceServers() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch('/api/turn-credentials', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ roomId, roomKey, proof: roomProof }),
-      cache: 'no-store'
+      cache: 'no-store',
+      signal: controller.signal
     });
     if (!response.ok) throw new Error(`TURN credentials endpoint returned ${response.status}`);
     const result = await response.json();
@@ -111,8 +114,10 @@ async function loadIceServers() {
     }
     return result.iceServers;
   } catch (error) {
-    console.warn('Cloudflare TURN is unavailable; continuing with STUN fallback:', error);
+    console.warn('Cloudflare TURN credential request failed; trying STUN-only connection:', error);
     return fallbackIceServers;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 let channel = null, roomId = null, roomKey = null, roomProof = incomingProof || null, role = null, peerId = null, remoteId = null;
@@ -145,7 +150,11 @@ function valid(message) {
     (!message.targetId || message.targetId === peerId);
 }
 async function makePeer(remotePeerId) {
-  closePeer(); remoteId = remotePeerId;
+  // ICE candidates can arrive before the offer; preserve that queue while replacing the peer.
+  const pendingCandidates = candidates;
+  closePeer();
+  candidates = pendingCandidates;
+  remoteId = remotePeerId;
   const iceServers = await loadIceServers();
   peer = new RTCPeerConnection({ iceServers });
   if (role === 'camera' && localStream) localStream.getTracks().forEach(track => peer.addTrack(track, localStream));
