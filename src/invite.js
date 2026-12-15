@@ -5,6 +5,7 @@ const params = new URLSearchParams(location.search);
 const roomId = params.get('room');
 const roomKey = params.get('key');
 const roomProof = params.get('proof');
+const requestedCamera = params.get('camera') === 'environment' ? 'environment' : 'user';
 const accept = $('accept');
 const status = $('status');
 const stopButton = $('stop');
@@ -220,7 +221,7 @@ async function acceptInvitation() {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is unavailable. Open this link in a modern browser over HTTPS.');
   say('Waiting for camera and microphone permission…');
   // Call getUserMedia directly from the Accept button action so the browser can show its permission prompt.
-  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: requestedCamera }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
   stream.getTracks().forEach(track => {
     track.addEventListener('mute', () => say('The browser paused a camera or microphone track. Return to CamLink to check whether it resumes.'));
     track.addEventListener('unmute', () => say('Camera and microphone resumed. Checking the live connection…'));
