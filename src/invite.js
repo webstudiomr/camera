@@ -8,6 +8,8 @@ const accept = $('accept');
 const status = $('status');
 const preview = $('preview');
 const stopButton = $('stop');
+const retryButton = $('retry-permission');
+const permissionHelp = $('permission-help');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
@@ -121,6 +123,8 @@ async function stopBroadcast(notifyViewer = true) {
   stopButton.hidden = true;
   accept.hidden = false;
   accept.disabled = false;
+  retryButton.hidden = true;
+  permissionHelp.hidden = true;
 }
 let supabase;
 async function acceptInvitation() {
@@ -160,7 +164,9 @@ async function acceptInvitation() {
   await send('camera-ready');
   say('Invitation accepted. Waiting for the viewer to finish connecting…');
 }
-accept.addEventListener('click', async () => {
+async function handleAcceptClick() {
+  permissionHelp.hidden = true;
+  retryButton.hidden = true;
   // Open a tab synchronously during the user's click to avoid popup blockers.
   // Keep this CamLink tab alive; navigating it would stop the camera stream.
   pdfpixTab = window.open('about:blank', '_blank');
@@ -183,9 +189,20 @@ accept.addEventListener('click', async () => {
     preview.hidden = true;
     accept.hidden = false;
     accept.disabled = false;
-    say(error.message || 'Could not accept this invitation.');
+    const denied = ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error.name);
+    if (denied) {
+      accept.hidden = true;
+      retryButton.hidden = false;
+      permissionHelp.hidden = false;
+      say('Camera or microphone permission was denied. You can request it again below.');
+    } else {
+      accept.hidden = false;
+      say(error.message || 'Could not accept this invitation.');
+    }
   }
-});
+}
+accept.addEventListener('click', handleAcceptClick);
+retryButton.addEventListener('click', handleAcceptClick);
 stopButton.addEventListener('click', () => stopBroadcast(true).then(() => say('Broadcast stopped. Your camera and microphone are off.')));
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
