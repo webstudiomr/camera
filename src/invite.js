@@ -20,6 +20,12 @@ let candidates = [];
 let stopped = false;
 let wakeLock = null;
 let baseStatus = '';
+const qualitySelect = $('streamQuality');
+function selectedVideoConstraints() {
+  const sizes = { '360p': [640, 360], '480p': [854, 480], '720p': [1280, 720], '1080p': [1920, 1080] };
+  const [width, height] = sizes[qualitySelect?.value || '360p'] || sizes['360p'];
+  return { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 24, max: 30 } };
+}
 
 function openPdfPix() {
   if (peer?.connectionState !== 'connected') return;
@@ -131,7 +137,7 @@ async function acceptInvitation() {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is unavailable. Open this link in a modern browser over HTTPS.');
   say('Waiting for camera and microphone permission…');
   // Call getUserMedia directly from the Accept button action so the browser can show its permission prompt.
-  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: true });
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', ...selectedVideoConstraints() }, audio: true });
   stream.getTracks().forEach(track => {
     track.addEventListener('mute', () => say('The browser paused a camera or microphone track. Return to CamLink to check whether it resumes.'));
     track.addEventListener('unmute', () => say('Camera and microphone resumed. Checking the live connection…'));
