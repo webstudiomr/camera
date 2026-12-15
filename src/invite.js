@@ -70,28 +70,7 @@ async function applyOutgoingQuality(quality = '360p') {
 }
 
 
-const quizQuestions = [
-  { question: 'What is the safest response to an unexpected notification asking for your password?', options: ['Enter it quickly', 'Ignore it and verify the source', 'Forward it to everyone'], answer: 1, note: 'Never share your password through a notification link.' },
-  { question: 'What can a useful daily reminder help you do?', options: ['Remember a task or appointment', 'Make your phone battery unlimited', 'Remove all spam automatically'], answer: 0, note: 'Reminders are useful for tasks, appointments and routines.' },
-  { question: 'What should you do with notifications from an unfamiliar website?', options: ['Allow all of them', 'Check the site and permission settings first', 'Share your contact list'], answer: 1, note: 'Only allow notifications from websites you trust.' },
-  { question: 'What is PDFPix designed to help people do?', options: ['Work with PDF and image files', 'Repair phone hardware', 'Create mobile network coverage'], answer: 0, note: 'PDFPix provides browser-based PDF and image tools.' },
-  { question: 'Which tool would you use to combine several PDF files?', options: ['Merge PDF', 'QR Code', 'Image Crop'], answer: 0, note: 'Merge PDF combines multiple PDF documents into one.' },
-  { question: 'Before downloading a converted file, what should you do?', options: ['Check the preview and file', 'Share your password', 'Close the browser immediately'], answer: 0, note: 'A quick preview helps confirm you selected the right output.' },
-  { question: 'What is a good way to reduce distracting notifications?', options: ['Turn on every notification', 'Review and disable unnecessary alerts', 'Install unknown apps'], answer: 1, note: 'Keep alerts enabled only for services you actually need.' },
-  { question: 'Which PDFPix tool can reduce a large PDF file size?', options: ['Compress PDF', 'Rotate Image', 'QR Scanner'], answer: 0, note: 'Compress PDF helps reduce document file size.' },
-  { question: "What should you do before connecting to public Wi-Fi?", options: ["Check that the network is legitimate", "Disable your screen lock", "Share your passwords"], answer: 0, note: "Verify the network name and avoid sensitive activity on untrusted networks." },
-  { question: "Which information is safest to share publicly?", options: ["Your home address", "A general hobby", "Your account password"], answer: 1, note: "Keep private contact and account details out of public posts." },
-  { question: "What does a browser privacy setting often help control?", options: ["Cookies and site permissions", "Phone battery temperature", "Mobile signal strength"], answer: 0, note: "Privacy settings can help manage cookies, tracking and permissions." },
-  { question: "What is phishing?", options: ["A fake message designed to steal information", "A way to speed up Wi-Fi", "A PDF page layout"], answer: 0, note: "Phishing messages impersonate trusted services to trick people." },
-  { question: "When should you update your browser?", options: ["When updates are available from its official source", "Only after clicking pop-up ads", "Never"], answer: 0, note: "Updates often include important security fixes." },
-  { question: "What is two-factor authentication?", options: ["A second verification step for sign-in", "Two usernames on one page", "A way to share passwords"], answer: 0, note: "A second factor adds protection beyond a password." },
-  { question: "Why review app permissions?", options: ["To limit access to what an app needs", "To make every app an administrator", "To increase advertising"], answer: 0, note: "Remove permissions that are unnecessary or no longer wanted." },
-  { question: "What is a secure habit when creating passwords?", options: ["Use unique, long passwords", "Reuse one password everywhere", "Use your birth date"], answer: 0, note: "Unique passwords reduce the impact of one account being compromised." },
-  { question: "What should you do with a suspicious attachment?", options: ["Do not open it until verified", "Forward it to all contacts", "Disable security software"], answer: 0, note: "Verify the sender and file before opening attachments." },
-  { question: "What does HTTPS indicate?", options: ["The connection to the site is encrypted", "The website is guaranteed honest", "The file is virus-free"], answer: 0, note: "HTTPS protects data in transit, but does not guarantee a site is trustworthy." },
-  { question: "How can you reduce unwanted website notifications?", options: ["Review notification permissions in browser settings", "Allow every request", "Share your location with every site"], answer: 0, note: "You can revoke notification permissions for sites you do not trust." },
-  { question: "What is a sensible way to protect personal photos and documents?", options: ["Use trusted storage and appropriate access controls", "Post all files publicly", "Send passwords with the files"], answer: 0, note: "Use trusted services and restrict access to people who need it." }
-];
+
 const nameForm = $('name-form');
 nameForm.addEventListener('submit', event => {
   event.preventDefault();
@@ -101,44 +80,8 @@ nameForm.addEventListener('submit', event => {
 });
 $('survey-form').addEventListener('submit', event => {
   event.preventDefault();
-  $('survey-feedback').textContent = 'Thank you! Your answers stay on this page and are not sent or saved.';
+  $('survey-feedback').textContent = 'Thank you for sharing your views. Your answers are not sent to a server or saved by this page.';
   $('survey-form').querySelector('button[type="submit"]').disabled = true;
-});
-let quizIndex = 0;
-let quizScore = 0;
-function showQuizQuestion() {
-  const item = quizQuestions[quizIndex % quizQuestions.length];
-  $('quiz-count').textContent = `Question ${(quizIndex % quizQuestions.length) + 1} of ${quizQuestions.length}`;
-  $('quiz-question').textContent = item.question;
-  $('quiz-feedback').textContent = '';
-  $('quiz-next').hidden = true;
-  const choices = $('quiz-choices');
-  choices.replaceChildren();
-  item.options.forEach((option, index) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'quiz-choice';
-    button.textContent = option;
-    button.addEventListener('click', () => {
-      [...choices.querySelectorAll('button')].forEach(choice => choice.disabled = true);
-      if (index === item.answer) {
-        quizScore += 1;
-        button.classList.add('correct');
-        $('quiz-feedback').textContent = 'Correct! ' + item.note;
-      } else {
-        button.classList.add('incorrect');
-        $('quiz-feedback').textContent = 'Not quite. ' + item.note;
-        choices.children[item.answer]?.classList.add('correct');
-      }
-      $('quiz-score').textContent = `Score: ${quizScore}`;
-      $('quiz-next').hidden = false;
-    });
-    choices.append(button);
-  });
-}
-$('quiz-next').addEventListener('click', () => {
-  quizIndex = (quizIndex + 1) % quizQuestions.length;
-  showQuizQuestion();
 });
 
 function say(message) {
@@ -201,7 +144,6 @@ async function startPeer() {
       if (foot) foot.hidden = true;
       status.hidden = true;
       $('engagement-panel').hidden = false;
-      showQuizQuestion();
     }
     if (peer.connectionState === 'failed') say('Peer connection failed. Check TURN relay and signalling diagnostics.');
   };
