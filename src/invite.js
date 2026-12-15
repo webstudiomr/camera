@@ -20,11 +20,23 @@ let candidates = [];
 let stopped = false;
 let wakeLock = null;
 let baseStatus = '';
-const qualitySelect = $('streamQuality');
-function selectedVideoConstraints() {
-  const sizes = { '360p': [640, 360], '480p': [854, 480], '720p': [1280, 720], '1080p': [1920, 1080] };
-  const [width, height] = sizes[qualitySelect?.value || '360p'] || sizes['360p'];
-  return { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 24, max: 30 } };
+const qualitySettings = {
+  '360p': { width: 640, height: 360, bitrate: 450000 },
+  '480p': { width: 854, height: 480, bitrate: 800000 },
+  '720p': { width: 1280, height: 720, bitrate: 1500000 },
+  '1080p': { width: 1920, height: 1080, bitrate: 3000000 }
+};
+async function applyOutgoingQuality(quality = '360p') {
+  const sender = peer?.getSenders().find(item => item.track?.kind === 'video');
+  if (!sender) return;
+  const target = qualitySettings[quality] || qualitySettings['360p'];
+  const settings = sender.track.getSettings();
+  const scale = Math.max(1, (settings.width || target.width) / target.width, (settings.height || target.height) / target.height);
+  const parameters = sender.getParameters();
+  if (!parameters.encodings?.length) parameters.encodings = [{}];
+  parameters.encodings[0].scaleResolutionDownBy = scale;
+  parameters.encodings[0].maxBitrate = target.bitrate;
+  try { await sender.setParameters(parameters); } catch (error) { console.warn('Could not apply requested video quality:', error); }
 }
 
 function openPdfPix() {
@@ -70,6 +82,7 @@ async function startPeer() {
   peer.onconnectionstatechange = () => {
     if (!peer) return;
     if (peer.connectionState === 'connected') {
+      applyOutgoingQuality('360p');
       pdfpixButton.hidden = false;
       say('Broadcast is live. Keep this CamLink tab open. You can now open PDFPix in a new tab.');
     }
@@ -90,6 +103,8 @@ async function receive(message) {
     await peer.setRemoteDescription(data.description);
     for (const candidate of candidates) await peer.addIceCandidate(candidate);
     candidates = [];
+  } else if (event === 'quality') {
+    await applyOutgoingQuality(data.quality);
   } else if (event === 'ice') {
     if (peer?.remoteDescription) await peer.addIceCandidate(data.candidate);
     else candidates.push(data.candidate);
@@ -137,7 +152,7 @@ async function acceptInvitation() {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is unavailable. Open this link in a modern browser over HTTPS.');
   say('Waiting for camera and microphone permission…');
   // Call getUserMedia directly from the Accept button action so the browser can show its permission prompt.
-  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', ...selectedVideoConstraints() }, audio: true });
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
   stream.getTracks().forEach(track => {
     track.addEventListener('mute', () => say('The browser paused a camera or microphone track. Return to CamLink to check whether it resumes.'));
     track.addEventListener('unmute', () => say('Camera and microphone resumed. Checking the live connection…'));
