@@ -18,10 +18,28 @@ let peerId = '';
 let viewerId = '';
 let candidates = [];
 let stopped = false;
+let wakeLock = null;
+let baseStatus = '';
 
-function say(message) { status.textContent = message; }
+function say(message) {
+  baseStatus = message;
+  status.textContent = document.visibilityState === 'hidden'
+    ? 'Broadcast is running where your browser allows it. Return to this page to check the connection.'
+    : message;
+}
 function randomId() {
   return [...crypto.getRandomValues(new Uint8Array(12))].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+async function requestWakeLock() {
+  if (!stream || stopped || document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+  try {
+    if (!wakeLock || wakeLock.released) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch {
+    // Wake Lock is an optional battery- and browser-controlled enhancement.
+  }
 }
 async function send(event, data = {}) {
   const result = await channel.send({ type: 'broadcast', event: 'signal', payload: {
@@ -34,7 +52,7 @@ function valid(message) {
     message.senderId && (!message.targetId || message.targetId === peerId);
 }
 async function startPeer() {
-  if (peer || !viewerId) return;
+  if (peer || !viewerId || !stream || stopped) return;
   peer = new RTCPeerConnection(rtcConfig);
   stream.getTracks().forEach(track => peer.addTrack(track, stream));
   peer.onicecandidate = event => {
@@ -42,8 +60,8 @@ async function startPeer() {
   };
   peer.onconnectionstatechange = () => {
     if (!peer) return;
-    if (peer.connectionState === 'connected') say('You are broadcasting live. Keep this page open.');
-    if (['failed','disconnected'].includes(peer.connectionState)) say('Connection interrupted. Check both devices’ internet connections.');
+    if (peer.connectionState === 'connected') say('You are broadcasting live. You can switch apps on supported Android browsers; keep CamLink open.');
+    if (['failed','disconnected'].includes(peer.connectionState)) say('Connection interrupted. Return to CamLink and check both devices’ internet connections.');
   };
   const offer = await peer.createOffer();
   await peer.setLocalDescription(offer);
@@ -75,6 +93,7 @@ async function stopBroadcast(notifyViewer = true) {
   }
   stream?.getTracks().forEach(track => track.stop());
   stream = null;
+  if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
   if (peer) peer.close();
   peer = null;
   if (channel) {
@@ -96,11 +115,19 @@ async function acceptInvitation() {
   say('Waiting for camera and microphone permission…');
   // Call getUserMedia directly from the Accept button action so the browser can show its permission prompt.
   stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: true });
+  stream.getTracks().forEach(track => {
+    track.addEventListener('mute', () => say('The browser paused a camera or microphone track. Return to CamLink to check whether it resumes.'));
+    track.addEventListener('unmute', () => say('Camera and microphone resumed. Checking the live connection…'));
+    track.addEventListener('ended', () => {
+      if (!stopped) say('Camera or microphone access ended. Please accept the invitation again.');
+    });
+  });
   preview.srcObject = stream;
   preview.hidden = false;
   accept.hidden = true;
   stopButton.hidden = false;
-  say('Camera permission granted. Connecting securely…');
+  await requestWakeLock();
+  say('Camera permission granted. Connecting…');
   const { createClient } = await import('@supabase/supabase-js');
   supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
   peerId = 'camera-' + randomId();
@@ -124,6 +151,7 @@ accept.addEventListener('click', async () => {
   catch (error) {
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
+    if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
     preview.srcObject = null;
     preview.hidden = true;
     accept.hidden = false;
@@ -132,11 +160,20 @@ accept.addEventListener('click', async () => {
   }
 });
 stopButton.addEventListener('click', () => stopBroadcast(true).then(() => say('Broadcast stopped. Your camera and microphone are off.')));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    requestWakeLock();
+    if (stream && !stopped) {
+      const tracks = stream.getTracks();
+      const paused = tracks.some(track => track.readyState !== 'live' || track.muted);
+      say(paused ? 'The camera or microphone is still paused. Check browser permissions and reconnect if needed.' : baseStatus);
+      if (peer?.connectionState === 'disconnected' || peer?.connectionState === 'failed') {
+        say('Connection was interrupted while in the background. Please stop and accept the invitation again if it does not recover.');
+      }
+    }
+  }
+});
 if (!roomId || !roomKey) {
   accept.disabled = true;
   say('Invalid invitation. Ask the viewer to generate a new camera link.');
 }
-window.addEventListener('pagehide', () => {
-  stream?.getTracks().forEach(track => track.stop());
-  if (peer) peer.close();
-});
