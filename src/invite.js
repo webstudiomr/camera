@@ -128,6 +128,16 @@ async function stopBroadcast(notifyViewer = true) {
 }
 let supabase;
 async function acceptInvitation() {
+  // Allow a fresh attempt after the user or viewer ended the previous session.
+  stopped = false;
+  viewerId = '';
+  candidates = [];
+  if (peer) { peer.close(); peer = null; }
+  if (channel) {
+    const previousChannel = channel;
+    channel = null;
+    try { await supabase?.removeChannel(previousChannel); } catch {}
+  }
   if (!roomId || !roomKey) throw new Error('This invitation link is incomplete. Ask the viewer to create a new link.');
   if (!configured) throw new Error('CamLink is not configured yet. Please try again later.');
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is unavailable. Open this link in a modern browser over HTTPS.');
@@ -180,6 +190,12 @@ async function handleAcceptClick() {
   accept.disabled = true;
   try { await acceptInvitation(); }
   catch (error) {
+    if (peer) { try { peer.close(); } catch {} peer = null; }
+    if (channel) {
+      const failedChannel = channel;
+      channel = null;
+      try { await supabase?.removeChannel(failedChannel); } catch {}
+    }
     if (pdfpixTab && !pdfpixOpened) { try { pdfpixTab.close(); } catch {} }
     pdfpixTab = null;
     stream?.getTracks().forEach(track => track.stop());
