@@ -20,6 +20,7 @@ app.innerHTML = `
     <nav class="tabs"><button class="tab active" data-tab="request">I want to view</button><button class="tab" data-tab="camera">I will share camera</button></nav>
     <section class="view active" id="request">
       <div class="section-head"><div><h2>Request a camera connection</h2><p>Create a private link on this device, then open it on the device whose camera you want to use.</p></div><span class="step">01 / VIEWER</span></div>
+      <div class="camera-choice"><label for="requestedCamera">Camera on the invited device</label><select id="requestedCamera"><option value="user" selected>Front camera (default)</option><option value="environment">Back camera</option></select><p class="small-note">This preference is included in the invitation. The camera device will request the selected camera when its owner accepts.</p></div>
       <button class="primary" id="createRoom">Generate camera link <span>↗</span></button>
       <div id="requestArea" class="hidden">
         <div class="share-link"><input id="shareUrl" readonly aria-label="Camera connection link"><button class="secondary" id="copyLink">Copy link</button></div>
@@ -306,7 +307,7 @@ $('createRoom').onclick = async () => {
     peerId = 'viewer-' + secret(8);
     await connectRoom(roomId, roomKey, 'viewer');
     await send('viewer-ready');
-    const link = new URL('/invite.html', location.origin); link.searchParams.set('room', roomId); link.searchParams.set('key', roomKey); link.searchParams.set('proof', roomProof);
+    const link = new URL('/invite.html', location.origin); link.searchParams.set('room', roomId); link.searchParams.set('key', roomKey); link.searchParams.set('proof', roomProof); link.searchParams.set('camera', $('requestedCamera').value === 'environment' ? 'environment' : 'user');
     $('shareUrl').value = link.toString();
     $('requestArea').classList.remove('hidden'); $('createRoom').classList.add('hidden');
     status('viewer', 'Waiting for the camera device to connect…');
