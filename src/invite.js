@@ -9,7 +9,26 @@ const status = $('status');
 const stopButton = $('stop');
 const pdfpixButton = $('open-pdfpix');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
-const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const fallbackIceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+async function loadIceServers() {
+  try {
+    const response = await fetch('/api/turn-credentials', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      cache: 'no-store'
+    });
+    if (!response.ok) throw new Error(`TURN credentials endpoint returned ${response.status}`);
+    const result = await response.json();
+    if (!Array.isArray(result.iceServers) || !result.iceServers.length) {
+      throw new Error('TURN credentials response did not include ICE servers');
+    }
+    return result.iceServers;
+  } catch (error) {
+    console.warn('Cloudflare TURN is unavailable; continuing with STUN fallback:', error);
+    return fallbackIceServers;
+  }
+}
 
 let stream = null;
 let channel = null;
@@ -74,7 +93,7 @@ function valid(message) {
 }
 async function startPeer() {
   if (peer || !viewerId || !stream || stopped) return;
-  peer = new RTCPeerConnection(rtcConfig);
+  const iceServers = await loadIceServers();\n  peer = new RTCPeerConnection({ iceServers });
   stream.getTracks().forEach(track => peer.addTrack(track, stream));
   peer.onicecandidate = event => {
     if (event.candidate && channel) send('ice', { targetId: viewerId, candidate: event.candidate }).catch(() => {});
