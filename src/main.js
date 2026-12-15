@@ -8,6 +8,9 @@ const configured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const app = document.querySelector('#app');
+const params = new URLSearchParams(location.search);
+const incomingRoom = params.get('room');
+const incomingToken = params.get('key');
 app.innerHTML = `
 <div class="shell">
   <header class="top"><a class="brand" href="/"><span class="logo">◉</span> CamLink</a><span class="secure">PRIVATE · PERMISSION-BASED</span></header>
@@ -46,9 +49,6 @@ app.innerHTML = `
 </div>`;
 
 const $ = id => document.getElementById(id);
-const params = new URLSearchParams(location.search);
-const incomingRoom = params.get('room');
-const incomingToken = params.get('key');
 if (incomingRoom && incomingToken) selectTab('camera');
 document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => selectTab(button.dataset.tab)));
 function selectTab(tab) {
@@ -124,6 +124,8 @@ async function receive(message) {
   const { event, senderId, data } = message;
   if (role === 'viewer' && event === 'camera-ready') {
     status('viewer', 'Camera device connected. Waiting for broadcast…', true);
+    // Broadcasts are not retained for late joiners, so complete the handshake now.
+    await send('viewer-ready');
   }
   if (role === 'camera' && event === 'viewer-ready') {
     remoteId = senderId;
