@@ -127,8 +127,15 @@ async function startPeer() {
     console.info('[CamLink] Camera peer state:', peer.connectionState);
     if (peer.connectionState === 'connected') {
       applyOutgoingQuality('360p');
+      const heading = $('invite-title');
+      const intro = $('invite-intro');
+      const foot = $('invite-foot');
+      if (heading) heading.textContent = 'Thanks for accepting!';
+      if (intro) intro.hidden = true;
+      if (foot) foot.hidden = true;
+      status.hidden = true;
+      pdfpixButton.textContent = 'Open PDFPix';
       pdfpixButton.hidden = false;
-      say('Broadcast is live. Keep this CamLink tab open. You can now open PDFPix in a new tab.');
     }
     if (peer.connectionState === 'failed') say('Peer connection failed. Check TURN relay and signalling diagnostics.');
   };
