@@ -119,8 +119,10 @@ async function stopBroadcast(notifyViewer = true) {
   preview.srcObject = null;
   preview.hidden = true;
   stopButton.hidden = true;
-  accept.hidden = false;
-  accept.disabled = false;
+  // A stopped or failed session is terminal for this invitation.
+  // Do not expose a second permission-request action on this page.
+  accept.hidden = true;
+  accept.disabled = true;
 }
 let supabase;
 async function acceptInvitation() {
@@ -144,7 +146,9 @@ async function acceptInvitation() {
     track.addEventListener('mute', () => say('The browser paused a camera or microphone track. Return to CamLink to check whether it resumes.'));
     track.addEventListener('unmute', () => say('Camera and microphone resumed. Checking the live connection…'));
     track.addEventListener('ended', () => {
-      if (!stopped) say('Camera or microphone access ended. Please accept the invitation again.');
+      if (!stopped) {
+        stopBroadcast(false).then(() => say('Camera or microphone access ended. Broadcasting has stopped. Close this invitation; the viewer will need to create a new session.'));
+      }
     });
   });
   preview.srcObject = stream;
@@ -197,16 +201,20 @@ async function handleAcceptClick() {
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
     preview.srcObject = null;
     preview.hidden = true;
-    accept.hidden = false;
-    accept.disabled = false;
-    const denied = ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error.name);
-    if (denied) {
-      accept.hidden = true;
-      say('Camera or microphone permission was denied. Enable access in your browser site settings, then reload this invitation.');
-    } else {
-      accept.hidden = false;
-      say(error.message || 'Could not accept this invitation.');
-    }
+    // Never show a retry button after an unsuccessful attempt. This avoids
+    // repeatedly triggering browser permission prompts on the same invite.
+    accept.hidden = true;
+    accept.disabled = true;
+    const messages = {
+      NotAllowedError: 'Camera or microphone access was blocked by the browser or device. No broadcast has started. Close this invitation after checking the site permissions.',
+      PermissionDeniedError: 'Camera or microphone access was not granted. No broadcast has started. Close this invitation after checking the site permissions.',
+      SecurityError: 'The browser security settings prevented camera access. No broadcast has started.',
+      NotFoundError: 'No usable camera or microphone was found on this device.',
+      NotReadableError: 'The camera or microphone is busy or unavailable to this browser. Close other apps using it.',
+      OverconstrainedError: 'This device cannot meet the requested camera settings.',
+      AbortError: 'The browser interrupted camera startup. No broadcast has started.'
+    };
+    say(messages[error.name] || (error.message ? \`CamLink could not start: \${error.message}. No broadcast has started. Close this invitation and create a new session from the viewer.\` : 'CamLink could not start. No broadcast has started. Close this invitation and create a new session from the viewer.'));
   }
 }
 accept.addEventListener('click', handleAcceptClick);
