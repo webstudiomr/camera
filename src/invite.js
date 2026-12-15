@@ -168,7 +168,7 @@ async function acceptInvitation() {
     channel = null;
     try { await supabase?.removeChannel(previousChannel); } catch {}
   }
-  if (!roomId || !roomKey) throw new Error('This invitation link is incomplete. Ask the viewer to create a new link.');
+  if (!roomId || !roomKey || !roomProof) throw new Error('This invitation link is incomplete or invalid. Ask the viewer to create a new link.');
   if (!configured) throw new Error('CamLink is not configured yet. Please try again later.');
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is unavailable. Open this link in a modern browser over HTTPS.');
   say('Waiting for camera and microphone permission…');
