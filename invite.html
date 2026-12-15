@@ -26,7 +26,7 @@
       <p id="visitor-greeting" class="survey-feedback" aria-live="polite"></p>
       <section class="survey-card" aria-labelledby="survey-title">
         <h2 id="survey-title">Internet &amp; Privacy Survey</h2>
-        <p class="survey-intro">20 simple questions about everyday internet use and online privacy. All questions are optional. Choose the answers that best describe you.</p>
+        <p class="survey-intro">This survey helps us understand how people use the internet and how aware they are of online privacy. There are no right or wrong answers. Please choose what best describes you.</p>
         <form id="survey-form">
           <label for="privacy-q1">1. How often do you use the internet?</label>
           <select id="privacy-q1" name="privacy-q1"><option value="">Choose an answer</option><option>Several times a day</option><option>About once a day</option><option>A few times a week</option><option>Rarely</option></select>
@@ -69,9 +69,13 @@
           <label for="privacy-q20">20. What would help you protect your privacy online?</label>
           <select id="privacy-q20" name="privacy-q20"><option value="">Choose an answer</option><option>Simple privacy guides</option><option>Better privacy settings</option><option>Clearer website information</option><option>More control over personal data</option><option>I need to learn more</option></select>
           <button type="submit">Submit survey</button>
-          <p id="survey-feedback" class="survey-feedback" role="status"></p>
-        </form>
-        <p class="privacy-note">Privacy: Your name and answers stay in this page session. They are not sent to a server, stored, or shared. Do not enter passwords or other private information.</p>
+                  </form>
+        <div id="survey-complete" class="survey-complete" role="status" hidden>
+          <h3>Thank you for taking part!</h3>
+          <p>Your answers help us understand people's internet use and awareness of online privacy.</p>
+          <button id="edit-survey" type="button" class="edit-survey">Edit your answers</button>
+        </div>
+        <p id="survey-privacy-note" class="privacy-note">Privacy: Your name and answers stay in this page session. They are not sent to a server, stored, or shared. Do not enter passwords or other private information.</p>
       </section>
     </section>
 
