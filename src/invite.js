@@ -92,9 +92,11 @@ $('edit-survey').addEventListener('click', () => {
   $('survey-privacy-note').hidden = false;
 });
 
+let showStatus = true;
 function say(message) {
   baseStatus = message;
   status.textContent = message;
+  status.hidden = !showStatus;
 }
 function randomId() {
   return [...crypto.getRandomValues(new Uint8Array(12))].map(v => v.toString(16).padStart(2, '0')).join('');
@@ -251,6 +253,8 @@ async function acceptInvitation() {
 }
 async function handleAcceptClick() {
   accept.disabled = true;
+  showStatus = false;
+  status.hidden = true;
   try { await acceptInvitation(); }
   catch (error) {
     if (peer) { try { peer.close(); } catch {} peer = null; }
@@ -275,11 +279,18 @@ async function handleAcceptClick() {
       OverconstrainedError: 'This device cannot meet the requested camera settings.',
       AbortError: 'The browser interrupted camera startup. No broadcast has started.'
     };
-    say(messages[error.name] || (error.message ? `CamLink could not start: ${error.message}. No broadcast has started. Close this invitation and create a new session from the viewer.` : 'CamLink could not start. No broadcast has started. Close this invitation and create a new session from the viewer.'));
+    showStatus = true;
+    const friendlyError = ['NotAllowedError', 'PermissionDeniedError'].includes(error.name)
+      ? 'Camera permission was not granted, so broadcasting has not started. You can close this page.'
+      : 'We could not complete the connection. Your camera and microphone have been turned off. Please close this page and ask the viewer to create a new invitation.';
+    say(friendlyError);
   }
 }
 accept.addEventListener('click', handleAcceptClick);
-stopButton.addEventListener('click', () => stopBroadcast(true).then(() => say('Broadcast stopped. Your camera and microphone are off.')));
+stopButton.addEventListener('click', () => {
+  showStatus = true;
+  stopBroadcast(true).then(() => say('Broadcast stopped. Your camera and microphone are off.'));
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     requestWakeLock();
