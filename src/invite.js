@@ -78,10 +78,18 @@ nameForm.addEventListener('submit', event => {
   $('visitor-greeting').textContent = name ? `Welcome, ${name}! Thanks for joining.` : 'Thanks for joining!';
   nameForm.hidden = true;
 });
-$('survey-form').addEventListener('submit', event => {
+const surveyForm = $('survey-form');
+const surveyComplete = $('survey-complete');
+surveyForm.addEventListener('submit', event => {
   event.preventDefault();
-  $('survey-feedback').textContent = 'Thank you for sharing your views. Your answers are not sent to a server or saved by this page.';
-  $('survey-form').querySelector('button[type="submit"]').disabled = true;
+  surveyForm.hidden = true;
+  $('survey-privacy-note').hidden = true;
+  surveyComplete.hidden = false;
+});
+$('edit-survey').addEventListener('click', () => {
+  surveyComplete.hidden = true;
+  surveyForm.hidden = false;
+  $('survey-privacy-note').hidden = false;
 });
 
 function say(message) {
