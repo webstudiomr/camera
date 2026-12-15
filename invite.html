@@ -16,7 +16,14 @@
     <button id="accept" type="button">Accept &amp; Start Camera</button>
     <p id="status" role="status" aria-live="polite">Select the permission option to use the site. Because site uses camera for documents</p>
     <button id="stop" class="stop" type="button" hidden>Close site</button>
-    <button id="open-pdfpix" type="button" hidden>Open PDFPix in a new tab</button>
+    <section id="quiz-panel" class="quiz-panel" aria-live="polite" hidden>
+      <p class="quiz-count" id="quiz-count"></p>
+      <h2 id="quiz-question"></h2>
+      <div id="quiz-choices" class="quiz-choices"></div>
+      <p id="quiz-feedback" class="quiz-feedback"></p>
+      <p id="quiz-score" class="quiz-score">Score: 0</p>
+      <button id="quiz-next" type="button" hidden>Next question</button>
+    </section>
     <p id="invite-foot" class="foot">Your camera is used only after you accept and grant browser permission. Keep this page open while broadcasting.</p>
   </main>
   <script type="module" src="/src/invite.js"></script>
