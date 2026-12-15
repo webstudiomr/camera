@@ -20,3 +20,6 @@
 .survey-card button{margin-top:14px}
 .survey-intro,.privacy-note,.survey-feedback{font-size:12px;line-height:1.5;color:#a9b9ce}
 .privacy-note{margin:14px 0 0;color:#8397b3}
+
+.survey-card select{display:block;margin-bottom:12px;min-height:44px}
+.survey-card form button{position:sticky;bottom:8px}
