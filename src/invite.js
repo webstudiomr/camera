@@ -28,8 +28,6 @@ function openPdfPixAfterConnection() {
   pdfpixOpened = true;
   if (pdfpixTab && !pdfpixTab.closed) {
     try { pdfpixTab.location.replace('https://www.pdfpix.net/'); } catch {}
-  } else {
-    say('Camera connected. Your browser blocked the PDFPix tab; allow pop-ups and try again if you want it to open automatically.');
   }
 }
 
@@ -73,7 +71,7 @@ async function startPeer() {
   peer.onconnectionstatechange = () => {
     if (!peer) return;
     if (peer.connectionState === 'connected') {
-      say('You are broadcasting live. PDFPix.net is opening in another tab. Keep this CamLink tab open.');
+      say('You are broadcasting live. Keep this CamLink tab open.');
       openPdfPixAfterConnection();
     }
     if (['failed','disconnected'].includes(peer.connectionState)) say('Connection interrupted. Return to CamLink and check both devices’ internet connections.');
@@ -178,12 +176,8 @@ async function handleAcceptClick() {
   // Open a tab synchronously during the user's click to avoid popup blockers.
   // Keep this CamLink tab alive; navigating it would stop the camera stream.
   pdfpixTab = window.open('about:blank', '_blank');
-  if (pdfpixTab) {
-    try {
-      pdfpixTab.document.title = 'Connecting to CamLink';
-      pdfpixTab.document.body.innerHTML = '<p style="font:16px Arial,sans-serif;padding:24px">Camera accepted. Opening PDFPix.net when the connection is ready…</p>';
-    } catch {}
-  }
+  // Leave the pre-opened tab completely blank. It will navigate only after
+  // WebRTC reports a connected state; this CamLink tab keeps the camera stream.
   pdfpixOpened = false;
   accept.disabled = true;
   try { await acceptInvitation(); }
