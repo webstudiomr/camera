@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const roomId = params.get('room');
 const roomKey = params.get('key');
+const roomProof = params.get('proof');
 const accept = $('accept');
 const status = $('status');
 const stopButton = $('stop');
@@ -15,7 +16,7 @@ async function loadIceServers() {
     const response = await fetch('/api/turn-credentials', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify({ roomId, roomKey, proof: roomProof }),
       cache: 'no-store'
     });
     if (!response.ok) throw new Error(`TURN credentials endpoint returned ${response.status}`);
@@ -249,7 +250,7 @@ document.addEventListener('visibilitychange', () => {
     }
   }
 });
-if (!roomId || !roomKey) {
+if (!roomId || !roomKey || !roomProof) {
   accept.disabled = true;
   say('Invalid invitation. Ask the viewer to generate a new camera link.');
 }
