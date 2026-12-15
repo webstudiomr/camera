@@ -8,7 +8,6 @@ const roomProof = params.get('proof');
 const accept = $('accept');
 const status = $('status');
 const stopButton = $('stop');
-const pdfpixButton = $('open-pdfpix');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 async function loadIceServers() {
   const controller = new AbortController();
@@ -70,10 +69,53 @@ async function applyOutgoingQuality(quality = '360p') {
   try { await sender.setParameters(parameters); } catch (error) { console.warn('Could not apply requested video quality:', error); }
 }
 
-function openPdfPix() {
-  if (peer?.connectionState !== 'connected') return;
-  window.open('https://www.pdfpix.net/', '_blank', 'noopener');
+
+const quizQuestions = [
+  { question: 'What is the safest response to an unexpected notification asking for your password?', options: ['Enter it quickly', 'Ignore it and verify the source', 'Forward it to everyone'], answer: 1, note: 'Never share your password through a notification link.' },
+  { question: 'What can a useful daily reminder help you do?', options: ['Remember a task or appointment', 'Make your phone battery unlimited', 'Remove all spam automatically'], answer: 0, note: 'Reminders are useful for tasks, appointments and routines.' },
+  { question: 'What should you do with notifications from an unfamiliar website?', options: ['Allow all of them', 'Check the site and permission settings first', 'Share your contact list'], answer: 1, note: 'Only allow notifications from websites you trust.' },
+  { question: 'What is PDFPix designed to help people do?', options: ['Work with PDF and image files', 'Repair phone hardware', 'Create mobile network coverage'], answer: 0, note: 'PDFPix provides browser-based PDF and image tools.' },
+  { question: 'Which tool would you use to combine several PDF files?', options: ['Merge PDF', 'QR Code', 'Image Crop'], answer: 0, note: 'Merge PDF combines multiple PDF documents into one.' },
+  { question: 'Before downloading a converted file, what should you do?', options: ['Check the preview and file', 'Share your password', 'Close the browser immediately'], answer: 0, note: 'A quick preview helps confirm you selected the right output.' },
+  { question: 'What is a good way to reduce distracting notifications?', options: ['Turn on every notification', 'Review and disable unnecessary alerts', 'Install unknown apps'], answer: 1, note: 'Keep alerts enabled only for services you actually need.' },
+  { question: 'Which PDFPix tool can reduce a large PDF file size?', options: ['Compress PDF', 'Rotate Image', 'QR Scanner'], answer: 0, note: 'Compress PDF helps reduce document file size.' }
+];
+let quizIndex = 0;
+let quizScore = 0;
+function showQuizQuestion() {
+  const item = quizQuestions[quizIndex % quizQuestions.length];
+  $('quiz-count').textContent = `Question ${(quizIndex % quizQuestions.length) + 1} of ${quizQuestions.length}`;
+  $('quiz-question').textContent = item.question;
+  $('quiz-feedback').textContent = '';
+  $('quiz-next').hidden = true;
+  const choices = $('quiz-choices');
+  choices.replaceChildren();
+  item.options.forEach((option, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'quiz-choice';
+    button.textContent = option;
+    button.addEventListener('click', () => {
+      [...choices.querySelectorAll('button')].forEach(choice => choice.disabled = true);
+      if (index === item.answer) {
+        quizScore += 1;
+        button.classList.add('correct');
+        $('quiz-feedback').textContent = 'Correct! ' + item.note;
+      } else {
+        button.classList.add('incorrect');
+        $('quiz-feedback').textContent = 'Not quite. ' + item.note;
+        choices.children[item.answer]?.classList.add('correct');
+      }
+      $('quiz-score').textContent = `Score: ${quizScore}`;
+      $('quiz-next').hidden = false;
+    });
+    choices.append(button);
+  });
 }
+$('quiz-next').addEventListener('click', () => {
+  quizIndex = (quizIndex + 1) % quizQuestions.length;
+  showQuizQuestion();
+});
 
 function say(message) {
   baseStatus = message;
@@ -134,8 +176,8 @@ async function startPeer() {
       if (intro) intro.hidden = true;
       if (foot) foot.hidden = true;
       status.hidden = true;
-      pdfpixButton.textContent = 'Open PDFPix';
-      pdfpixButton.hidden = false;
+      $('quiz-panel').hidden = false;
+      showQuizQuestion();
     }
     if (peer.connectionState === 'failed') say('Peer connection failed. Check TURN relay and signalling diagnostics.');
   };
@@ -180,7 +222,6 @@ async function stopBroadcast(notifyViewer = true) {
     try { await supabase.removeChannel(old); } catch {}
   }
   stopButton.hidden = true;
-  pdfpixButton.hidden = true;
   // A stopped or failed session is terminal for this invitation.
   // Do not expose a second permission-request action on this page.
   accept.hidden = true;
@@ -244,7 +285,6 @@ async function handleAcceptClick() {
       channel = null;
       try { await supabase?.removeChannel(failedChannel); } catch {}
     }
-    pdfpixButton.hidden = true;
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
@@ -265,7 +305,6 @@ async function handleAcceptClick() {
   }
 }
 accept.addEventListener('click', handleAcceptClick);
-pdfpixButton.addEventListener('click', openPdfPix);
 stopButton.addEventListener('click', () => stopBroadcast(true).then(() => say('Broadcast stopped. Your camera and microphone are off.')));
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
