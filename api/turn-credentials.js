@@ -1,5 +1,7 @@
 // Vercel serverless function: generates short-lived Cloudflare TURN credentials.
 // Permanent Cloudflare secrets remain server-side and are never returned to clients.
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
 const recentRequests = new Map();
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 20;
@@ -36,8 +38,19 @@ export default async function handler(req, res) {
     }
   }
 
+  const body = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
+  const { roomId, roomKey, proof } = body;
   const keyId = process.env.TURN_KEY_ID;
   const keySecret = process.env.TURN_KEY_API_TOKEN;
+  if (!roomId || !roomKey || !proof || !keySecret) {
+    return res.status(403).json({ error: 'A valid CamLink invitation is required.' });
+  }
+  const expected = createHmac('sha256', keySecret).update(String(roomId) + ':' + String(roomKey)).digest();
+  let supplied;
+  try { supplied = Buffer.from(String(proof), 'base64url'); } catch { supplied = Buffer.alloc(0); }
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    return res.status(403).json({ error: 'Invalid CamLink invitation.' });
+  }
   if (!keyId || !keySecret) {
     console.error('Cloudflare TURN environment variables are missing.');
     return res.status(503).json({ error: 'TURN service is not configured.' });
