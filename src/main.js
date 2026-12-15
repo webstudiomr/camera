@@ -24,6 +24,7 @@ app.innerHTML = `
         <div class="share-link"><input id="shareUrl" readonly aria-label="Camera connection link"><button class="secondary" id="copyLink">Copy link</button></div>
         <div class="qr-wrap"><div id="qrCode"></div><span>Scan this QR code with the camera device</span></div>
         <div class="status"><i id="viewerDot"></i><span id="viewerStatus">Waiting for the camera device to connect…</span></div>
+        <div class="quality-control"><label for="viewerQuality">Received video quality</label><select id="viewerQuality"><option value="360p" selected>360p · Data saver (default)</option><option value="480p">480p · Standard</option><option value="720p">720p · HD</option><option value="1080p">1080p · Full HD</option></select><p class="small-note">Choose the quality for the video received on this device. Higher settings use more data and require a stronger connection.</p></div>
         <div class="video-frame hidden" id="remoteFrame"><video id="remoteVideo" autoplay playsinline controls></video><span class="video-tag">LIVE CAMERA</span></div>
         <div class="recording-panel hidden" id="recordingPanel">
           <div class="recording-heading"><b>Broadcast recording</b><span id="recordingStatus">Ready to record</span></div>
@@ -45,7 +46,6 @@ app.innerHTML = `
         <button class="primary" id="joinCamera" ${incomingRoom && incomingToken ? '' : 'disabled'}>Connect to viewer <span>↗</span></button>
       </div>
       <div id="cameraArea" class="hidden">
-        <div class="quality-control"><label for="cameraQuality">Broadcast quality</label><select id="cameraQuality"><option value="360p" selected>360p · Data saver (default)</option><option value="480p">480p · Standard</option><option value="720p">720p · HD</option><option value="1080p">1080p · Full HD</option></select></div>
         <div class="video-frame"><video id="localVideo" autoplay playsinline muted></video><span class="video-tag">CAMERA PREVIEW</span></div>
         <div class="status"><i id="cameraDot"></i><span id="cameraStatus">Camera preview ready</span></div>
         <div class="button-row"><button class="primary" id="startBroadcast">Start broadcasting</button><button class="secondary" id="flipCamera">↻ Switch camera</button><button class="danger" id="stopCamera">Stop camera</button></div>
@@ -76,10 +76,23 @@ function status(which, message, live = false) {
 function secret(bytes = 24) {
   return [...crypto.getRandomValues(new Uint8Array(bytes))].map(v => v.toString(16).padStart(2, '0')).join('');
 }
-function selectedVideoConstraints(selectId = 'cameraQuality') {
-  const sizes = { '360p': [640, 360], '480p': [854, 480], '720p': [1280, 720], '1080p': [1920, 1080] };
-  const [width, height] = sizes[$(selectId)?.value || '360p'] || sizes['360p'];
-  return { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 24, max: 30 } };
+const qualitySettings = {
+  '360p': { width: 640, height: 360, bitrate: 450000 },
+  '480p': { width: 854, height: 480, bitrate: 800000 },
+  '720p': { width: 1280, height: 720, bitrate: 1500000 },
+  '1080p': { width: 1920, height: 1080, bitrate: 3000000 }
+};
+async function applyOutgoingQuality(quality = '360p') {
+  const sender = peer?.getSenders().find(item => item.track?.kind === 'video');
+  if (!sender) return;
+  const target = qualitySettings[quality] || qualitySettings['360p'];
+  const settings = sender.track.getSettings();
+  const scale = Math.max(1, (settings.width || target.width) / target.width, (settings.height || target.height) / target.height);
+  const parameters = sender.getParameters();
+  if (!parameters.encodings?.length) parameters.encodings = [{}];
+  parameters.encodings[0].scaleResolutionDownBy = scale;
+  parameters.encodings[0].maxBitrate = target.bitrate;
+  try { await sender.setParameters(parameters); } catch (error) { console.warn('Could not apply requested video quality:', error); }
 }
 const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 let channel = null, roomId = null, roomKey = null, role = null, peerId = null, remoteId = null;
@@ -120,8 +133,10 @@ async function makePeer(remotePeerId) {
   peer.onconnectionstatechange = () => {
     if (!peer) return;
     if (peer.connectionState === 'connected') {
-      if (role === 'viewer') status('viewer', 'Live camera connected', true);
-      else status('camera', 'Broadcasting live to viewer', true);
+      if (role === 'viewer') {
+        status('viewer', 'Live camera connected', true);
+        send('quality', { targetId: remoteId, quality: $('viewerQuality').value }).catch(() => {});
+      } else status('camera', 'Broadcasting live to viewer', true);
     }
     if (['failed','disconnected'].includes(peer.connectionState)) {
       if (role === 'viewer') status('viewer', 'Connection interrupted');
@@ -151,6 +166,9 @@ async function receive(message) {
     remoteId = senderId;
     $('startBroadcast').disabled = false;
     status('camera', 'Connected to viewer. Start broadcasting when ready.', true);
+  }
+  if (role === 'camera' && event === 'quality') {
+    await applyOutgoingQuality(data.quality);
   }
   if (role === 'viewer' && event === 'offer') {
     remoteId = senderId;
@@ -237,6 +255,11 @@ $('createRoom').onclick = async () => {
     $('qrCode').replaceChildren(canvas);
   } catch (e) { $('createRoom').disabled = false; notify(e.message, true); }
 };
+$('viewerQuality').addEventListener('change', () => {
+  if (role === 'viewer' && peer?.connectionState === 'connected') {
+    send('quality', { targetId: remoteId, quality: $('viewerQuality').value }).catch(() => notify('Could not update video quality. Check the connection.', true));
+  }
+});
 $('copyLink').onclick = async () => {
   try { await navigator.clipboard.writeText($('shareUrl').value); $('copyLink').textContent = 'Copied!'; setTimeout(() => $('copyLink').textContent = 'Copy link', 1500); }
   catch { $('shareUrl').select(); document.execCommand('copy'); }
@@ -255,10 +278,11 @@ $('joinCamera').onclick = async () => {
 $('startBroadcast').onclick = async () => {
   try {
     $('startBroadcast').disabled = true;
-    localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode, ...selectedVideoConstraints() }, audio: true });
+    localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
     $('localVideo').srcObject = localStream;
     await acquireWakeLock();
     await makePeer(remoteId || 'viewer-pending');
+    await applyOutgoingQuality('360p');
     const offer = await peer.createOffer();
     await peer.setLocalDescription(offer);
     if (!remoteId) throw new Error('The viewing device is not connected yet. Keep both pages open and try again.');
@@ -273,9 +297,9 @@ $('startBroadcast').onclick = async () => {
 $('flipCamera').onclick = async () => {
   try {
     facingMode = facingMode === 'environment' ? 'user' : 'environment';
-    const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode, ...selectedVideoConstraints() }, audio: true });
+    const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
     const sender = peer?.getSenders().find(s => s.track?.kind === 'video');
-    if (sender) await sender.replaceTrack(next.getVideoTracks()[0]);
+    if (sender) { await sender.replaceTrack(next.getVideoTracks()[0]); await applyOutgoingQuality('360p'); }
     localStream?.getTracks().forEach(t => t.stop()); localStream = next; $('localVideo').srcObject = next;
   } catch (e) { notify('Could not switch camera: ' + e.message, true); }
 };
