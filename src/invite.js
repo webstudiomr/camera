@@ -208,7 +208,7 @@ async function handleAcceptClick() {
       OverconstrainedError: 'This device cannot meet the requested camera settings.',
       AbortError: 'The browser interrupted camera startup. No broadcast has started.'
     };
-    say(messages[error.name] || (error.message ? \`CamLink could not start: \${error.message}. No broadcast has started. Close this invitation and create a new session from the viewer.\` : 'CamLink could not start. No broadcast has started. Close this invitation and create a new session from the viewer.'));
+    say(messages[error.name] || (error.message ? `CamLink could not start: ${error.message}. No broadcast has started. Close this invitation and create a new session from the viewer.` : 'CamLink could not start. No broadcast has started. Close this invitation and create a new session from the viewer.'));
   }
 }
 accept.addEventListener('click', handleAcceptClick);
