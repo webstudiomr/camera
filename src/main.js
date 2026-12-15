@@ -25,6 +25,15 @@ app.innerHTML = `
         <div class="qr-wrap"><div id="qrCode"></div><span>Scan this QR code with the camera device</span></div>
         <div class="status"><i id="viewerDot"></i><span id="viewerStatus">Waiting for the camera device to connect…</span></div>
         <div class="video-frame hidden" id="remoteFrame"><video id="remoteVideo" autoplay playsinline controls></video><span class="video-tag">LIVE CAMERA</span></div>
+        <div class="recording-panel hidden" id="recordingPanel">
+          <div class="recording-heading"><b>Broadcast recording</b><span id="recordingStatus">Ready to record</span></div>
+          <div class="button-row">
+            <button class="primary" id="startRecording" type="button">● Start Recording</button>
+            <button class="danger" id="stopRecording" type="button" disabled>Stop Recording</button>
+            <a class="secondary hidden" id="downloadRecording" role="button">Download Recording</a>
+          </div>
+          <p class="small-note">Records the live video and audio received on this hosting device. The file stays in this browser until you download it.</p>
+        </div>
         <button class="danger hidden" id="endViewer">End connection</button>
       </div>
       <div class="privacy"><b>⌁ How it works</b><span>This device creates the invite. The camera device must open it, grant camera permission, and press Start broadcasting.</span></div>
@@ -69,6 +78,7 @@ function secret(bytes = 24) {
 const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 let channel = null, roomId = null, roomKey = null, role = null, peerId = null, remoteId = null;
 let peer = null, localStream = null, candidates = [], facingMode = 'environment', wakeLock = null, ended = false;
+let recordingStream = null, mediaRecorder = null, recordingChunks = [], recordingUrl = null;
 
 function topic(id) { return 'camlink:' + id; }
 async function connectRoom(id, key, side) {
@@ -113,8 +123,12 @@ async function makePeer(remotePeerId) {
     }
   };
   peer.ontrack = event => {
-    $('remoteVideo').srcObject = event.streams[0];
+    const incomingStream = event.streams[0];
+    $('remoteVideo').srcObject = incomingStream;
+    recordingStream = incomingStream;
     $('remoteFrame').classList.remove('hidden');
+    $('recordingPanel').classList.remove('hidden');
+    $('startRecording').disabled = !window.MediaRecorder;
     $('endViewer').classList.remove('hidden');
     status('viewer', 'Live camera connected', true);
   };
@@ -153,11 +167,48 @@ async function receive(message) {
   }
   if (event === 'ended') {
     closePeer();
-    if (role === 'viewer') { $('remoteVideo').srcObject = null; $('remoteFrame').classList.add('hidden'); status('viewer', 'Camera broadcast ended'); }
+    if (role === 'viewer') { stopRecording(); recordingStream = null; $('remoteVideo').srcObject = null; $('remoteFrame').classList.add('hidden'); $('recordingPanel').classList.add('hidden'); status('viewer', 'Camera broadcast ended'); }
     else status('camera', 'Viewer ended the session');
   }
 }
 function closePeer() { if (peer) { peer.onicecandidate = null; peer.close(); } peer = null; candidates = []; }
+function setRecordingStatus(message) { $('recordingStatus').textContent = message; }
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  $('stopRecording').disabled = true;
+}
+$('startRecording').onclick = () => {
+  try {
+    if (!recordingStream || !recordingStream.getTracks().some(track => track.readyState === 'live')) {
+      throw new Error('There is no active broadcast to record.');
+    }
+    if (!window.MediaRecorder) throw new Error('Video recording is not supported by this browser.');
+    if (recordingUrl) { URL.revokeObjectURL(recordingUrl); recordingUrl = null; }
+    $('downloadRecording').classList.add('hidden');
+    recordingChunks = [];
+    const preferredTypes = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mimeType = preferredTypes.find(type => MediaRecorder.isTypeSupported(type));
+    mediaRecorder = new MediaRecorder(recordingStream, mimeType ? { mimeType } : undefined);
+    mediaRecorder.ondataavailable = event => { if (event.data?.size) recordingChunks.push(event.data); };
+    mediaRecorder.onerror = () => setRecordingStatus('Recording error. Please try again.');
+    mediaRecorder.onstop = () => {
+      if (!recordingChunks.length) { setRecordingStatus('No recording data was captured.'); return; }
+      const blob = new Blob(recordingChunks, { type: mediaRecorder.mimeType || 'video/webm' });
+      recordingUrl = URL.createObjectURL(blob);
+      const download = $('downloadRecording');
+      download.href = recordingUrl;
+      download.download = 'CamLink-recording-' + new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
+      download.classList.remove('hidden');
+      $('startRecording').disabled = !recordingStream?.getTracks().some(track => track.readyState === 'live');
+      setRecordingStatus('Recording ready to download (' + (blob.size / 1048576).toFixed(1) + ' MB).');
+    };
+    mediaRecorder.start(1000);
+    $('startRecording').disabled = true;
+    $('stopRecording').disabled = false;
+    setRecordingStatus('Recording live broadcast…');
+  } catch (error) { notify(error.message, true); }
+};
+$('stopRecording').onclick = stopRecording;
 async function disconnectChannel() {
   if (channel) { const old = channel; channel = null; await supabase.removeChannel(old); }
 }
@@ -232,8 +283,8 @@ $('stopCamera').onclick = async () => {
 };
 $('endViewer').onclick = async () => {
   try { await send('ended'); } catch {}
-  ended = true; closePeer(); await disconnectChannel();
-  $('remoteVideo').srcObject = null; $('remoteFrame').classList.add('hidden'); $('endViewer').classList.add('hidden');
+  ended = true; stopRecording(); recordingStream = null; closePeer(); await disconnectChannel();
+  $('remoteVideo').srcObject = null; $('remoteFrame').classList.add('hidden'); $('recordingPanel').classList.add('hidden'); $('endViewer').classList.add('hidden');
   $('requestArea').classList.add('hidden'); $('createRoom').classList.remove('hidden'); $('createRoom').disabled = false;
   status('viewer', 'Session ended');
 };
@@ -241,4 +292,4 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && role === 'camera' && localStream && 'wakeLock' in navigator) acquireWakeLock();
 });
 if (!configured) notify('Setup required: Vercel frontend is deployed, but Supabase Realtime credentials must be configured before live sessions can start.', true);
-window.addEventListener('beforeunload', () => { localStream?.getTracks().forEach(t => t.stop()); closePeer(); });
+window.addEventListener('beforeunload', () => { if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop(); if (recordingUrl) URL.revokeObjectURL(recordingUrl); localStream?.getTracks().forEach(t => t.stop()); closePeer(); });
