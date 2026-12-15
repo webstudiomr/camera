@@ -45,6 +45,7 @@ app.innerHTML = `
         <button class="primary" id="joinCamera" ${incomingRoom && incomingToken ? '' : 'disabled'}>Connect to viewer <span>↗</span></button>
       </div>
       <div id="cameraArea" class="hidden">
+        <div class="quality-control"><label for="cameraQuality">Broadcast quality</label><select id="cameraQuality"><option value="360p" selected>360p · Data saver (default)</option><option value="480p">480p · Standard</option><option value="720p">720p · HD</option><option value="1080p">1080p · Full HD</option></select></div>
         <div class="video-frame"><video id="localVideo" autoplay playsinline muted></video><span class="video-tag">CAMERA PREVIEW</span></div>
         <div class="status"><i id="cameraDot"></i><span id="cameraStatus">Camera preview ready</span></div>
         <div class="button-row"><button class="primary" id="startBroadcast">Start broadcasting</button><button class="secondary" id="flipCamera">↻ Switch camera</button><button class="danger" id="stopCamera">Stop camera</button></div>
@@ -54,7 +55,7 @@ app.innerHTML = `
     </section>
     <div id="notice" class="notice hidden" role="status"></div>
   </main>
-  <footer>CamLink <span>·</span> Peer-to-peer live video · No recording or video storage</footer>
+  <footer>CamLink <span>·</span> Peer-to-peer live video · Hosting-side recordings stay on your device</footer>
 </div>`;
 
 const $ = id => document.getElementById(id);
@@ -74,6 +75,11 @@ function status(which, message, live = false) {
 }
 function secret(bytes = 24) {
   return [...crypto.getRandomValues(new Uint8Array(bytes))].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function selectedVideoConstraints(selectId = 'cameraQuality') {
+  const sizes = { '360p': [640, 360], '480p': [854, 480], '720p': [1280, 720], '1080p': [1920, 1080] };
+  const [width, height] = sizes[$(selectId)?.value || '360p'] || sizes['360p'];
+  return { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 24, max: 30 } };
 }
 const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 let channel = null, roomId = null, roomKey = null, role = null, peerId = null, remoteId = null;
@@ -249,7 +255,7 @@ $('joinCamera').onclick = async () => {
 $('startBroadcast').onclick = async () => {
   try {
     $('startBroadcast').disabled = true;
-    localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: true });
+    localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode, ...selectedVideoConstraints() }, audio: true });
     $('localVideo').srcObject = localStream;
     await acquireWakeLock();
     await makePeer(remoteId || 'viewer-pending');
@@ -267,7 +273,7 @@ $('startBroadcast').onclick = async () => {
 $('flipCamera').onclick = async () => {
   try {
     facingMode = facingMode === 'environment' ? 'user' : 'environment';
-    const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: true });
+    const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode, ...selectedVideoConstraints() }, audio: true });
     const sender = peer?.getSenders().find(s => s.track?.kind === 'video');
     if (sender) await sender.replaceTrack(next.getVideoTracks()[0]);
     localStream?.getTracks().forEach(t => t.stop()); localStream = next; $('localVideo').srcObject = next;
