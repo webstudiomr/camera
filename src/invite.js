@@ -6,7 +6,6 @@ const roomId = params.get('room');
 const roomKey = params.get('key');
 const accept = $('accept');
 const status = $('status');
-const preview = $('preview');
 const stopButton = $('stop');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
@@ -33,9 +32,7 @@ function openPdfPixAfterConnection() {
 
 function say(message) {
   baseStatus = message;
-  status.textContent = document.visibilityState === 'hidden'
-    ? 'Broadcast is running where your browser allows it. Return to this page to check the connection.'
-    : message;
+  status.textContent = message;
 }
 function randomId() {
   return [...crypto.getRandomValues(new Uint8Array(12))].map(v => v.toString(16).padStart(2, '0')).join('');
@@ -71,7 +68,7 @@ async function startPeer() {
   peer.onconnectionstatechange = () => {
     if (!peer) return;
     if (peer.connectionState === 'connected') {
-      say('You are broadcasting live. Keep this CamLink tab open.');
+      say('Broadcast is live. Keep this CamLink tab open.');
       openPdfPixAfterConnection();
     }
     if (['failed','disconnected'].includes(peer.connectionState)) say('Connection interrupted. Return to CamLink and check both devices’ internet connections.');
@@ -114,8 +111,6 @@ async function stopBroadcast(notifyViewer = true) {
     channel = null;
     try { await supabase.removeChannel(old); } catch {}
   }
-  preview.srcObject = null;
-  preview.hidden = true;
   stopButton.hidden = true;
   // A stopped or failed session is terminal for this invitation.
   // Do not expose a second permission-request action on this page.
@@ -149,8 +144,6 @@ async function acceptInvitation() {
       }
     });
   });
-  preview.srcObject = stream;
-  preview.hidden = false;
   accept.hidden = true;
   stopButton.hidden = false;
   await requestWakeLock();
@@ -193,8 +186,6 @@ async function handleAcceptClick() {
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
-    preview.srcObject = null;
-    preview.hidden = true;
     // Never show a retry button after an unsuccessful attempt. This avoids
     // repeatedly triggering browser permission prompts on the same invite.
     accept.hidden = true;
