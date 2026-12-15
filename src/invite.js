@@ -180,7 +180,7 @@ async function stopBroadcast(notifyViewer = true) {
   accept.disabled = true;
 }
 let supabase;
-async function acceptInvitation(onCameraPermissionGranted = () => {}) {
+async function acceptInvitation() {
   // Allow a fresh attempt after the user or viewer ended the previous session.
   stopped = false;
   viewerId = '';
@@ -197,9 +197,6 @@ async function acceptInvitation(onCameraPermissionGranted = () => {}) {
   say('Waiting for camera and microphone permission…');
   // Call getUserMedia directly from the Accept button action so the browser can show its permission prompt.
   stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
-  // Navigate the tab reserved by the Accept click only after permission succeeds.
-  // Keep this CamLink tab open so the camera stream and signalling remain active.
-  onCameraPermissionGranted();
   stream.getTracks().forEach(track => {
     track.addEventListener('mute', () => say('The browser paused a camera or microphone track. Return to CamLink to check whether it resumes.'));
     track.addEventListener('unmute', () => say('Camera and microphone resumed. Checking the live connection…'));
@@ -232,26 +229,8 @@ async function acceptInvitation(onCameraPermissionGranted = () => {}) {
 }
 async function handleAcceptClick() {
   accept.disabled = true;
-  // Open a second tab synchronously within the user's click so popup blockers
-  // do not reject the later navigation after the asynchronous permission prompt.
-  let pdfPixTab = null;
-  try {
-    pdfPixTab = window.open('about:blank', '_blank');
-    if (pdfPixTab) {
-      pdfPixTab.document.title = 'Opening PDFPix…';
-      pdfPixTab.document.body.textContent = 'Camera permission is being requested. PDFPix will open here after permission is granted.';
-    }
-    await acceptInvitation(() => {
-      if (pdfPixTab && !pdfPixTab.closed) {
-        pdfPixTab.location.href = 'https://www.pdfpix.net/';
-      } else {
-        pdfpixButton.hidden = false;
-        say('Camera permission granted. Your browser blocked the new tab. Allow pop-ups for this site, then tap Open PDFPix. CamLink will keep broadcasting here.');
-      }
-    });
-  }
+  try { await acceptInvitation(); }
   catch (error) {
-    if (pdfPixTab && !pdfPixTab.closed) pdfPixTab.close();
     if (peer) { try { peer.close(); } catch {} peer = null; }
     if (channel) {
       const failedChannel = channel;
