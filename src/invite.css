@@ -30,3 +30,6 @@
 .survey-complete h3{font-size:20px;margin:0 0 8px;color:#edf3fc}
 .survey-complete p{font-size:13px;line-height:1.55;color:#a9b9ce}
 .survey-card .edit-survey{margin-top:12px;background:#263b59;border:1px solid #405a7d}
+
+.thank-you-symbols{font-size:25px;letter-spacing:4px;margin:0 0 12px}
+.survey-complete .thank-you-signoff{font-weight:700;color:#c8d8f0;margin-top:14px}
