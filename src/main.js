@@ -94,7 +94,26 @@ async function applyOutgoingQuality(quality = '360p') {
   parameters.encodings[0].maxBitrate = target.bitrate;
   try { await sender.setParameters(parameters); } catch (error) { console.warn('Could not apply requested video quality:', error); }
 }
-const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const fallbackIceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+async function loadIceServers() {
+  try {
+    const response = await fetch('/api/turn-credentials', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      cache: 'no-store'
+    });
+    if (!response.ok) throw new Error(`TURN credentials endpoint returned ${response.status}`);
+    const result = await response.json();
+    if (!Array.isArray(result.iceServers) || !result.iceServers.length) {
+      throw new Error('TURN credentials response did not include ICE servers');
+    }
+    return result.iceServers;
+  } catch (error) {
+    console.warn('Cloudflare TURN is unavailable; continuing with STUN fallback:', error);
+    return fallbackIceServers;
+  }
+}
 let channel = null, roomId = null, roomKey = null, role = null, peerId = null, remoteId = null;
 let peer = null, localStream = null, candidates = [], facingMode = 'environment', wakeLock = null, ended = false;
 let recordingStream = null, mediaRecorder = null, recordingChunks = [], recordingUrl = null;
@@ -125,7 +144,7 @@ function valid(message) {
     (!message.targetId || message.targetId === peerId);
 }
 async function makePeer(remotePeerId) {
-  closePeer(); remoteId = remotePeerId; peer = new RTCPeerConnection(rtcConfig);
+  closePeer(); remoteId = remotePeerId;\n  const iceServers = await loadIceServers();\n  peer = new RTCPeerConnection({ iceServers });
   if (role === 'camera' && localStream) localStream.getTracks().forEach(track => peer.addTrack(track, localStream));
   peer.onicecandidate = event => {
     if (event.candidate) send('ice', { targetId: remoteId, candidate: event.candidate }).catch(() => {});
