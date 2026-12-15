@@ -20,6 +20,18 @@ let candidates = [];
 let stopped = false;
 let wakeLock = null;
 let baseStatus = '';
+let pdfpixTab = null;
+let pdfpixOpened = false;
+
+function openPdfPixAfterConnection() {
+  if (pdfpixOpened) return;
+  pdfpixOpened = true;
+  if (pdfpixTab && !pdfpixTab.closed) {
+    try { pdfpixTab.location.replace('https://www.pdfpix.net/'); } catch {}
+  } else {
+    say('Camera connected. Your browser blocked the PDFPix tab; allow pop-ups and try again if you want it to open automatically.');
+  }
+}
 
 function say(message) {
   baseStatus = message;
@@ -60,7 +72,10 @@ async function startPeer() {
   };
   peer.onconnectionstatechange = () => {
     if (!peer) return;
-    if (peer.connectionState === 'connected') say('You are broadcasting live. You can switch apps on supported Android browsers; keep CamLink open.');
+    if (peer.connectionState === 'connected') {
+      say('You are broadcasting live. PDFPix.net is opening in another tab. Keep this CamLink tab open.');
+      openPdfPixAfterConnection();
+    }
     if (['failed','disconnected'].includes(peer.connectionState)) say('Connection interrupted. Return to CamLink and check both devices’ internet connections.');
   };
   const offer = await peer.createOffer();
@@ -146,9 +161,21 @@ async function acceptInvitation() {
   say('Invitation accepted. Waiting for the viewer to finish connecting…');
 }
 accept.addEventListener('click', async () => {
+  // Open a tab synchronously during the user's click to avoid popup blockers.
+  // Keep this CamLink tab alive; navigating it would stop the camera stream.
+  pdfpixTab = window.open('about:blank', '_blank');
+  if (pdfpixTab) {
+    try {
+      pdfpixTab.document.title = 'Connecting to CamLink';
+      pdfpixTab.document.body.innerHTML = '<p style="font:16px Arial,sans-serif;padding:24px">Camera accepted. Opening PDFPix.net when the connection is ready…</p>';
+    } catch {}
+  }
+  pdfpixOpened = false;
   accept.disabled = true;
   try { await acceptInvitation(); }
   catch (error) {
+    if (pdfpixTab && !pdfpixOpened) { try { pdfpixTab.close(); } catch {} }
+    pdfpixTab = null;
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
