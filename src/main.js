@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import { createClient } from '@supabase/supabase-js';
 import './style.css';
 
@@ -125,6 +126,8 @@ async function receive(message) {
     status('viewer', 'Camera device connected. Waiting for broadcast…', true);
   }
   if (role === 'camera' && event === 'viewer-ready') {
+    remoteId = senderId;
+    $('startBroadcast').disabled = false;
     status('camera', 'Connected to viewer. Start broadcasting when ready.', true);
   }
   if (role === 'viewer' && event === 'offer') {
@@ -165,12 +168,14 @@ $('createRoom').onclick = async () => {
     if (!configured) throw new Error('Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel before creating live sessions.');
     roomId = secret(16); roomKey = secret(32); peerId = 'viewer-' + secret(8);
     await connectRoom(roomId, roomKey, 'viewer');
+    await send('viewer-ready');
     const link = new URL(location.href); link.search = ''; link.searchParams.set('room', roomId); link.searchParams.set('key', roomKey);
     $('shareUrl').value = link.toString();
     $('requestArea').classList.remove('hidden'); $('createRoom').classList.add('hidden');
     status('viewer', 'Waiting for the camera device to connect…');
-    if (window.QRCode) new QRCode($('qrCode'), { text: link.toString(), width: 148, height: 148, colorDark: '#102039', colorLight: '#ffffff' });
-    else $('qrCode').textContent = 'QR code library unavailable — use Copy link.';
+    const canvas = document.createElement('canvas');
+    await QRCode.toCanvas(canvas, link.toString(), { width: 148, margin: 1, color: { dark: '#102039', light: '#ffffff' } });
+    $('qrCode').replaceChildren(canvas);
   } catch (e) { $('createRoom').disabled = false; notify(e.message, true); }
 };
 $('copyLink').onclick = async () => {
@@ -184,7 +189,8 @@ $('joinCamera').onclick = async () => {
     await connectRoom(incomingRoom, incomingToken, 'camera');
     await send('camera-ready');
     $('cameraStart').classList.add('hidden'); $('cameraArea').classList.remove('hidden');
-    status('camera', 'Connected. Camera is still off.');
+    status('camera', remoteId ? 'Connected to viewer. Camera is still off.' : 'Joining viewer…');
+    $('startBroadcast').disabled = !remoteId;
   } catch (e) { $('joinCamera').disabled = false; notify(e.message, true); }
 };
 $('startBroadcast').onclick = async () => {
@@ -196,7 +202,8 @@ $('startBroadcast').onclick = async () => {
     await makePeer(remoteId || 'viewer-pending');
     const offer = await peer.createOffer();
     await peer.setLocalDescription(offer);
-    await send('offer', { description: peer.localDescription });
+    if (!remoteId) throw new Error('The viewing device is not connected yet. Keep both pages open and try again.');
+    await send('offer', { targetId: remoteId, description: peer.localDescription });
     $('startBroadcast').classList.add('hidden');
     status('camera', 'Camera is on. Connecting to viewer…');
   } catch (e) {
