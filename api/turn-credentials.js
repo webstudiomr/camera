@@ -65,7 +65,8 @@ export default async function handler(req, res) {
           Authorization: `Bearer ${keySecret}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ ttl: 86400 })
+        body: JSON.stringify({ ttl: 86400 }),
+        signal: AbortSignal.timeout(7000)
       }
     );
 
