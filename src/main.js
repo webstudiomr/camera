@@ -63,7 +63,7 @@ function randomSecret(bytes = 24) {
   return [...values].map(v => v.toString(16).padStart(2, '0')).join('');
 }
 const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-let channel, roomId, roomKey, role = null, localStream = null, peer = null, peerId = null, approvedViewer = null, pendingCandidates = [], facingMode = 'environment', ended = false;
+let channel, roomId, roomKey, role = null, localStream = null, peer = null, peerId = null, remotePeerId = null, approvedViewer = null, pendingCandidates = [], facingMode = 'environment', ended = false;
 
 function topicFor(id) { return 'camlink:' + id; }
 async function connectRoom(id, key, side) {
@@ -107,6 +107,7 @@ async function receiveSignal(message) {
     setStatus('host', 'A viewer is requesting access');
   }
   if (role === 'viewer' && event === 'approved' && data.targetId === peerId) {
+    remotePeerId = senderId;
     await makePeer(senderId);
     const offer = await peer.createOffer(); await peer.setLocalDescription(offer);
     await send('offer', { targetId: senderId, description: peer.localDescription });
@@ -120,7 +121,7 @@ async function receiveSignal(message) {
     for (const candidate of pendingCandidates) await peer.addIceCandidate(candidate);
     pendingCandidates = [];
   }
-  if (role === 'viewer' && event === 'answer' && peer && senderId === peerId) {
+  if (role === 'viewer' && event === 'answer' && peer && senderId === remotePeerId) {
     await peer.setRemoteDescription(data.description);
     for (const candidate of pendingCandidates) await peer.addIceCandidate(candidate);
     pendingCandidates = [];
