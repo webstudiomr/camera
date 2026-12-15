@@ -171,7 +171,7 @@ $('createRoom').onclick = async () => {
     roomId = secret(16); roomKey = secret(32); peerId = 'viewer-' + secret(8);
     await connectRoom(roomId, roomKey, 'viewer');
     await send('viewer-ready');
-    const link = new URL(location.href); link.search = ''; link.searchParams.set('room', roomId); link.searchParams.set('key', roomKey);
+    const link = new URL('/invite.html', location.origin); link.searchParams.set('room', roomId); link.searchParams.set('key', roomKey);
     $('shareUrl').value = link.toString();
     $('requestArea').classList.remove('hidden'); $('createRoom').classList.add('hidden');
     status('viewer', 'Waiting for the camera device to connect…');
