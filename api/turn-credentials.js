@@ -70,13 +70,34 @@ export default async function handler(req, res) {
     );
 
     if (!upstream.ok) {
-      console.error('Cloudflare TURN credential generation failed with status:', upstream.status);
-      const message = upstream.status === 401 || upstream.status === 403
-        ? 'Cloudflare rejected the TURN API key. Rotate the key if exposed and update TURN_KEY_API_TOKEN in Vercel.'
-        : upstream.status === 429
-          ? 'Cloudflare rate limit reached. Wait briefly and try again.'
-          : 'Cloudflare could not generate TURN credentials. Check the TURN key and Cloudflare service status.';
-      return res.status(502).json({ error: message, upstreamStatus: upstream.status });
+      const upstreamText = await upstream.text().catch(() => '');
+      let upstreamData = {};
+      try { upstreamData = JSON.parse(upstreamText); } catch {}
+      // Return only Cloudflare's diagnostic message/status. Never return request
+      // headers, TURN secrets, generated credentials, or the raw response body.
+      const cloudflareMessage = String(
+        upstreamData?.error?.message ||
+        upstreamData?.errors?.[0]?.message ||
+        upstreamData?.message ||
+        ''
+      ).slice(0, 240);
+      console.error('Cloudflare TURN credential generation failed:', {
+        status: upstream.status,
+        message: cloudflareMessage || 'No diagnostic message returned'
+      });
+      let error = cloudflareMessage || 'Cloudflare rejected the TURN credential request.';
+      if (upstream.status === 401 || upstream.status === 403) {
+        error = 'Cloudflare rejected the TURN API token. Verify that TURN_KEY_API_TOKEN is the TURN key secret and matches TURN_KEY_ID.';
+      } else if (upstream.status === 404) {
+        error = 'Cloudflare could not find this TURN key. Verify TURN_KEY_ID in Vercel.';
+      } else if (upstream.status === 429) {
+        error = 'Cloudflare rate limit reached. Wait briefly and try again.';
+      }
+      return res.status(502).json({
+        error,
+        upstreamStatus: upstream.status,
+        upstreamMessage: cloudflareMessage || undefined
+      });
     }
 
     const data = await upstream.json();
