@@ -10,10 +10,9 @@ const status = $('status');
 const stopButton = $('stop');
 const pdfpixButton = $('open-pdfpix');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
-const fallbackIceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
 async function loadIceServers() {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
+  const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const response = await fetch('/api/turn-credentials', {
       method: 'POST',
@@ -22,15 +21,22 @@ async function loadIceServers() {
       cache: 'no-store',
       signal: controller.signal
     });
-    if (!response.ok) throw new Error(`TURN credentials endpoint returned ${response.status}`);
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `TURN credentials request failed (HTTP ${response.status})`);
     if (!Array.isArray(result.iceServers) || !result.iceServers.length) {
-      throw new Error('TURN credentials response did not include ICE servers');
+      throw new Error('Cloudflare returned no ICE servers.');
     }
+    const hasTurn = result.iceServers.some(server => {
+      const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+      return urls.some(url => typeof url === 'string' && url.startsWith('turn'));
+    });
+    if (!hasTurn) throw new Error('Cloudflare returned STUN servers but no TURN relay. Check your TURN key configuration.');
+    console.info('[CamLink] Cloudflare TURN credentials loaded.');
     return result.iceServers;
   } catch (error) {
-    console.warn('Cloudflare TURN credential request failed; trying STUN-only connection:', error);
-    return fallbackIceServers;
+    const message = error.name === 'AbortError' ? 'TURN credential request timed out after 10 seconds.' : error.message;
+    console.error('[CamLink] TURN setup failed:', message);
+    throw new Error(message + ' Create a new invitation after checking the Cloudflare TURN key and Vercel environment variables.');
   } finally {
     clearTimeout(timeout);
   }
@@ -102,17 +108,29 @@ async function startPeer() {
   const iceServers = await loadIceServers();
   peer = new RTCPeerConnection({ iceServers });
   stream.getTracks().forEach(track => peer.addTrack(track, stream));
-  peer.onicecandidate = event => {
-    if (event.candidate && channel) send('ice', { targetId: viewerId, candidate: event.candidate }).catch(() => {});
+  peer.oniceconnectionstatechange = () => {
+    if (!peer) return;
+    console.info('[CamLink] Camera ICE state:', peer.iceConnectionState);
+    if (peer.iceConnectionState === 'checking') say('Checking network path and TURN relay…');
+    if (peer.iceConnectionState === 'failed') say('ICE connection failed. TURN relay could not establish a route. Check Cloudflare TURN and network firewall.');
+    if (peer.iceConnectionState === 'disconnected') say('Network path interrupted. Waiting for reconnection…');
   };
+  peer.onicecandidate = event => {
+    if (event.candidate) {
+      console.info('[CamLink] Camera ICE candidate:', event.candidate.type, event.candidate.protocol);
+      send('ice', { targetId: viewerId, candidate: event.candidate }).catch(error => console.error('[CamLink] ICE signalling failed:', error));
+    }
+  };
+  peer.onicecandidateerror = event => console.error('[CamLink] Camera ICE candidate error:', event.errorCode, event.errorText, event.url);
   peer.onconnectionstatechange = () => {
     if (!peer) return;
+    console.info('[CamLink] Camera peer state:', peer.connectionState);
     if (peer.connectionState === 'connected') {
       applyOutgoingQuality('360p');
       pdfpixButton.hidden = false;
       say('Broadcast is live. Keep this CamLink tab open. You can now open PDFPix in a new tab.');
     }
-    if (['failed','disconnected'].includes(peer.connectionState)) say('Connection interrupted. Return to CamLink and check both devices’ internet connections.');
+    if (peer.connectionState === 'failed') say('Peer connection failed. Check TURN relay and signalling diagnostics.');
   };
   const offer = await peer.createOffer();
   await peer.setLocalDescription(offer);
