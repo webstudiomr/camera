@@ -7,6 +7,7 @@ const roomKey = params.get('key');
 const accept = $('accept');
 const status = $('status');
 const stopButton = $('stop');
+const pdfpixButton = $('open-pdfpix');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
@@ -19,15 +20,10 @@ let candidates = [];
 let stopped = false;
 let wakeLock = null;
 let baseStatus = '';
-let pdfpixTab = null;
-let pdfpixOpened = false;
 
-function openPdfPixAfterConnection() {
-  if (pdfpixOpened) return;
-  pdfpixOpened = true;
-  if (pdfpixTab && !pdfpixTab.closed) {
-    try { pdfpixTab.location.replace('https://www.pdfpix.net/'); } catch {}
-  }
+function openPdfPix() {
+  if (peer?.connectionState !== 'connected') return;
+  window.open('https://www.pdfpix.net/', '_blank', 'noopener');
 }
 
 function say(message) {
@@ -68,8 +64,8 @@ async function startPeer() {
   peer.onconnectionstatechange = () => {
     if (!peer) return;
     if (peer.connectionState === 'connected') {
-      say('Broadcast is live. Keep this CamLink tab open.');
-      openPdfPixAfterConnection();
+      pdfpixButton.hidden = false;
+      say('Broadcast is live. Keep this CamLink tab open. You can now open PDFPix in a new tab.');
     }
     if (['failed','disconnected'].includes(peer.connectionState)) say('Connection interrupted. Return to CamLink and check both devices’ internet connections.');
   };
@@ -112,6 +108,7 @@ async function stopBroadcast(notifyViewer = true) {
     try { await supabase.removeChannel(old); } catch {}
   }
   stopButton.hidden = true;
+  pdfpixButton.hidden = true;
   // A stopped or failed session is terminal for this invitation.
   // Do not expose a second permission-request action on this page.
   accept.hidden = true;
@@ -166,12 +163,6 @@ async function acceptInvitation() {
   say('Invitation accepted. Waiting for the viewer to finish connecting…');
 }
 async function handleAcceptClick() {
-  // Open a tab synchronously during the user's click to avoid popup blockers.
-  // Keep this CamLink tab alive; navigating it would stop the camera stream.
-  pdfpixTab = window.open('about:blank', '_blank');
-  // Leave the pre-opened tab completely blank. It will navigate only after
-  // WebRTC reports a connected state; this CamLink tab keeps the camera stream.
-  pdfpixOpened = false;
   accept.disabled = true;
   try { await acceptInvitation(); }
   catch (error) {
@@ -181,8 +172,7 @@ async function handleAcceptClick() {
       channel = null;
       try { await supabase?.removeChannel(failedChannel); } catch {}
     }
-    if (pdfpixTab && !pdfpixOpened) { try { pdfpixTab.close(); } catch {} }
-    pdfpixTab = null;
+    pdfpixButton.hidden = true;
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
@@ -203,6 +193,7 @@ async function handleAcceptClick() {
   }
 }
 accept.addEventListener('click', handleAcceptClick);
+pdfpixButton.addEventListener('click', openPdfPix);
 stopButton.addEventListener('click', () => stopBroadcast(true).then(() => say('Broadcast stopped. Your camera and microphone are off.')));
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
