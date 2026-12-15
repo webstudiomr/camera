@@ -93,7 +93,8 @@ function valid(message) {
 }
 async function startPeer() {
   if (peer || !viewerId || !stream || stopped) return;
-  const iceServers = await loadIceServers();\n  peer = new RTCPeerConnection({ iceServers });
+  const iceServers = await loadIceServers();
+  peer = new RTCPeerConnection({ iceServers });
   stream.getTracks().forEach(track => peer.addTrack(track, stream));
   peer.onicecandidate = event => {
     if (event.candidate && channel) send('ice', { targetId: viewerId, candidate: event.candidate }).catch(() => {});
