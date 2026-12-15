@@ -229,8 +229,19 @@ async function acceptInvitation() {
 }
 async function handleAcceptClick() {
   accept.disabled = true;
-  try { await acceptInvitation(); }
+  // Reserve a browser-approved tab during the user click. It is navigated to PDFPix
+  // only after camera permission is actually granted, keeping CamLink alive here.
+  let pdfPixTab = null;
+  try {
+    pdfPixTab = window.open('about:blank', '_blank');
+    if (pdfPixTab) pdfPixTab.opener = null;
+    await acceptInvitation();
+    if (pdfPixTab && !pdfPixTab.closed) {
+      pdfPixTab.location.replace('https://www.pdfpix.net/');
+    }
+  }
   catch (error) {
+    if (pdfPixTab && !pdfPixTab.closed) pdfPixTab.close();
     if (peer) { try { peer.close(); } catch {} peer = null; }
     if (channel) {
       const failedChannel = channel;
