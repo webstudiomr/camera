@@ -24,31 +24,55 @@
         <button type="submit">Continue</button>
       </form>
       <section class="survey-card" aria-labelledby="survey-title">
-        <h2 id="survey-title">A quick internet &amp; privacy survey</h2>
-        <p class="survey-intro">Help reflect on everyday internet habits. This is optional and anonymous.</p>
+        <h2 id="survey-title">Internet &amp; Privacy Survey</h2>
+        <p class="survey-intro">20 simple questions about everyday internet use and online privacy. All questions are optional. Choose the answers that best describe you.</p>
         <form id="survey-form">
-          <label for="internet-use">How often do you use the internet?</label>
-          <select id="internet-use" name="internet-use"><option>Several times a day</option><option>About once a day</option><option>A few times a week</option><option>Rarely</option></select>
-          <label for="main-use">What do you mostly use it for?</label>
-          <select id="main-use" name="main-use"><option>Study or learning</option><option>Work or business</option><option>Communication</option><option>Entertainment</option><option>News and information</option><option>Other</option></select>
-          <label for="privacy-concern">How concerned are you about online privacy?</label>
-          <select id="privacy-concern" name="privacy-concern"><option>Very concerned</option><option>Somewhat concerned</option><option>Not very concerned</option><option>Not sure</option></select>
-          <label for="privacy-habit">Which privacy habit do you use most?</label>
-          <select id="privacy-habit" name="privacy-habit"><option>Strong passwords</option><option>Two-factor authentication</option><option>Reviewing app and site permissions</option><option>Avoiding suspicious links</option><option>I am still learning</option></select>
+          <label for="privacy-q1">1. How often do you use the internet?</label>
+          <select id="privacy-q1" name="privacy-q1"><option value="">Choose an answer</option><option>Several times a day</option><option>About once a day</option><option>A few times a week</option><option>Rarely</option></select>
+          <label for="privacy-q2">2. What do you mainly use the internet for?</label>
+          <select id="privacy-q2" name="privacy-q2"><option value="">Choose an answer</option><option>Study or learning</option><option>Work or business</option><option>Talking with others</option><option>Entertainment</option><option>News and information</option><option>Shopping or banking</option><option>Other</option></select>
+          <label for="privacy-q3">3. How often do you think about your online privacy?</label>
+          <select id="privacy-q3" name="privacy-q3"><option value="">Choose an answer</option><option>Often</option><option>Sometimes</option><option>Rarely</option><option>Never</option></select>
+          <label for="privacy-q4">4. How careful are you about sharing your phone number online?</label>
+          <select id="privacy-q4" name="privacy-q4"><option value="">Choose an answer</option><option>Very careful</option><option>Somewhat careful</option><option>Not very careful</option><option>I never share it</option></select>
+          <label for="privacy-q5">5. Do you use a different password for important accounts?</label>
+          <select id="privacy-q5" name="privacy-q5"><option value="">Choose an answer</option><option>Always</option><option>Sometimes</option><option>No</option><option>Not sure</option></select>
+          <label for="privacy-q6">6. Do you use two-step sign-in (a code or app after your password)?</label>
+          <select id="privacy-q6" name="privacy-q6"><option value="">Choose an answer</option><option>For most accounts</option><option>For some accounts</option><option>No</option><option>I do not know what it is</option></select>
+          <label for="privacy-q7">7. How often do you check website or app permissions?</label>
+          <select id="privacy-q7" name="privacy-q7"><option value="">Choose an answer</option><option>Often</option><option>Sometimes</option><option>Rarely</option><option>Never</option></select>
+          <label for="privacy-q8">8. Do you allow websites to use your location?</label>
+          <select id="privacy-q8" name="privacy-q8"><option value="">Choose an answer</option><option>Only when needed</option><option>Sometimes</option><option>Usually</option><option>Never</option><option>Not sure</option></select>
+          <label for="privacy-q9">9. How do you handle camera and microphone permission requests?</label>
+          <select id="privacy-q9" name="privacy-q9"><option value="">Choose an answer</option><option>Allow only when needed</option><option>Usually allow</option><option>Usually block</option><option>Not sure</option></select>
+          <label for="privacy-q10">10. Do you read privacy information before using a new app or website?</label>
+          <select id="privacy-q10" name="privacy-q10"><option value="">Choose an answer</option><option>Always</option><option>Sometimes</option><option>Rarely</option><option>Never</option></select>
+          <label for="privacy-q11">11. How often do you clear cookies or website data?</label>
+          <select id="privacy-q11" name="privacy-q11"><option value="">Choose an answer</option><option>Often</option><option>Sometimes</option><option>Rarely</option><option>Never</option><option>I do not know how</option></select>
+          <label for="privacy-q12">12. Do you change privacy settings on social media?</label>
+          <select id="privacy-q12" name="privacy-q12"><option value="">Choose an answer</option><option>Yes, regularly</option><option>Sometimes</option><option>No</option><option>I do not use social media</option></select>
+          <label for="privacy-q13">13. How confident are you at spotting fake messages or links?</label>
+          <select id="privacy-q13" name="privacy-q13"><option value="">Choose an answer</option><option>Very confident</option><option>Somewhat confident</option><option>Not confident</option><option>Not sure</option></select>
+          <label for="privacy-q14">14. What do you usually do with a link from an unknown sender?</label>
+          <select id="privacy-q14" name="privacy-q14"><option value="">Choose an answer</option><option>Do not open it</option><option>Check who sent it first</option><option>Open it if it looks interesting</option><option>Not sure</option></select>
+          <label for="privacy-q15">15. Do you connect to public Wi-Fi networks?</label>
+          <select id="privacy-q15" name="privacy-q15"><option value="">Choose an answer</option><option>Often</option><option>Sometimes</option><option>Rarely</option><option>Never</option></select>
+          <label for="privacy-q16">16. When using public Wi-Fi, do you avoid signing in to sensitive accounts?</label>
+          <select id="privacy-q16" name="privacy-q16"><option value="">Choose an answer</option><option>Always</option><option>Sometimes</option><option>Never</option><option>I do not use public Wi-Fi</option></select>
+          <label for="privacy-q17">17. How quickly do you install phone or browser updates?</label>
+          <select id="privacy-q17" name="privacy-q17"><option value="">Choose an answer</option><option>As soon as possible</option><option>Within a few weeks</option><option>Only when required</option><option>I am not sure</option></select>
+          <label for="privacy-q18">18. Do you know how to delete your account or personal data from a website?</label>
+          <select id="privacy-q18" name="privacy-q18"><option value="">Choose an answer</option><option>Yes</option><option>A little</option><option>No</option><option>Never tried</option></select>
+          <label for="privacy-q19">19. How concerned are you about companies tracking your online activity?</label>
+          <select id="privacy-q19" name="privacy-q19"><option value="">Choose an answer</option><option>Very concerned</option><option>Somewhat concerned</option><option>Not concerned</option><option>Not sure</option></select>
+          <label for="privacy-q20">20. What would help you protect your privacy online?</label>
+          <select id="privacy-q20" name="privacy-q20"><option value="">Choose an answer</option><option>Simple privacy guides</option><option>Better privacy settings</option><option>Clearer website information</option><option>More control over personal data</option><option>I need to learn more</option></select>
           <button type="submit">Submit survey</button>
           <p id="survey-feedback" class="survey-feedback" role="status"></p>
         </form>
-        <p class="privacy-note">Privacy note: Your name and survey choices are only used in this page session. This survey does not send them to a server or save them.</p>
+        <p class="privacy-note">Privacy: Your name and answers stay in this page session. They are not sent to a server, stored, or shared. Do not enter passwords or other private information.</p>
       </section>
-    </section>
-    <section id="quiz-panel" class="quiz-panel" aria-live="polite" hidden>
-      <p class="quiz-count" id="quiz-count"></p>
-      <h2 id="quiz-question"></h2>
-      <div id="quiz-choices" class="quiz-choices"></div>
-      <p id="quiz-feedback" class="quiz-feedback"></p>
-      <p id="quiz-score" class="quiz-score">Score: 0</p>
-      <button id="quiz-next" type="button" hidden>Next question</button>
-    </section>
+
     <p id="invite-foot" class="foot">Your camera is used only after you accept and grant browser permission. Keep this page open while broadcasting.</p>
   </main>
   <script type="module" src="/src/invite.js"></script>
