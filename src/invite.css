@@ -18,10 +18,15 @@
 .survey-card label{display:block;margin:14px 0 7px;color:#c4d1e2;font-size:13px;font-weight:650}
 .survey-card input,.survey-card select{width:100%;padding:12px;border-radius:9px;border:1px solid #344a68;background:#17263b;color:#edf3fc;font:inherit;font-size:14px}
 .survey-card button{margin-top:14px}
-.survey-intro,.privacy-note,.survey-feedback{font-size:12px;line-height:1.5;color:#a9b9ce}
+.survey-intro,.privacy-note{font-size:12px;line-height:1.5;color:#a9b9ce}
 .privacy-note{margin:14px 0 0;color:#8397b3}
 
 .survey-card select{display:block;margin-bottom:12px;min-height:44px}
 .survey-card form button{position:sticky;bottom:8px}
 
 #engagement-panel[hidden]{display:none}
+
+.survey-complete{padding:18px 0 4px;text-align:center}
+.survey-complete h3{font-size:20px;margin:0 0 8px;color:#edf3fc}
+.survey-complete p{font-size:13px;line-height:1.55;color:#a9b9ce}
+.survey-card .edit-survey{margin-top:12px;background:#263b59;border:1px solid #405a7d}
