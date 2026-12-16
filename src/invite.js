@@ -227,14 +227,16 @@ function addTrackWatchers(track) {
   });
 }
 async function replaceBroadcastCamera(facingMode) {
-  if (!stream || stopped || !peer) throw new Error('The camera broadcast is not active.');
-  const sender = peer.getSenders().find(item => item.track?.kind === 'video');
-  if (!sender) throw new Error('The live video track is unavailable.');
+  if (!stream || stopped) throw new Error('The camera broadcast is not active.');
+  // The scanner is available immediately after permission, even if the viewer's
+  // WebRTC peer has not arrived yet. In that case update the stream; startPeer()
+  // will add the currently active track when signalling completes.
+  const sender = peer?.getSenders().find(item => item.track?.kind === 'video');
   const previousFacing = currentFacing;
   const oldTrack = stream.getVideoTracks()[0];
   if (oldTrack) {
     stream.removeTrack(oldTrack);
-    try { await sender.replaceTrack(null); } catch {}
+    if (sender) { try { await sender.replaceTrack(null); } catch {} }
     oldTrack.stop();
   }
 
@@ -262,7 +264,7 @@ async function replaceBroadcastCamera(facingMode) {
       throw new Error('This device did not open the requested camera lens.');
     }
     try {
-      await sender.replaceTrack(nextTrack);
+      if (sender) await sender.replaceTrack(nextTrack);
     } catch (error) {
       nextStream.getTracks().forEach(track => track.stop());
       throw error;
