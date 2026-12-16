@@ -1,4 +1,5 @@
 import './invite.css';
+import { createWorker } from 'tesseract.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -10,6 +11,7 @@ const accept = $('accept');
 const status = $('status');
 const stopButton = $('stop');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
+
 async function loadIceServers() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
@@ -23,9 +25,7 @@ async function loadIceServers() {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || `TURN credentials request failed (HTTP ${response.status})`);
-    if (!Array.isArray(result.iceServers) || !result.iceServers.length) {
-      throw new Error('Cloudflare returned no ICE servers.');
-    }
+    if (!Array.isArray(result.iceServers) || !result.iceServers.length) throw new Error('Cloudflare returned no ICE servers.');
     const hasTurn = result.iceServers.some(server => {
       const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
       return urls.some(url => typeof url === 'string' && url.startsWith('turn'));
@@ -70,66 +70,148 @@ async function applyOutgoingQuality(quality = '360p') {
   try { await sender.setParameters(parameters); } catch (error) { console.warn('Could not apply requested video quality:', error); }
 }
 
-
-
-let selectedImageData = '';
-let selectedImageMime = 'image/jpeg';
+/* Local, browser-side OCR */
+let selectedImage = null;
+let selectedImageUrl = '';
+let ocrWorker = null;
+let ocrWorkerLanguage = '';
+let ocrBusy = false;
 let backCameraStream = null;
 let currentFacing = requestedCamera;
 
-function showSelectedImage(dataUrl) {
-  selectedImageData = dataUrl;
-  selectedImageMime = 'image/jpeg';
-  $('selected-image').src = dataUrl;
+function setOcrStatus(message) {
+  $('ocr-status').textContent = message;
+}
+function updateTextActions() {
+  const hasText = Boolean($('extracted-text').value.trim());
+  $('copy-text').disabled = !hasText;
+  $('download-text').disabled = !hasText;
+  $('read-text').disabled = !hasText || !('speechSynthesis' in window);
+}
+function setSelectedImage(image, previewUrl) {
+  if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
+  selectedImage = image;
+  selectedImageUrl = previewUrl;
+  $('selected-image').src = previewUrl;
   $('selected-image-area').hidden = false;
-  $('identify-image').disabled = false;
-  $('identification-result').hidden = true;
-  $('identify-status').textContent = 'Picture ready. Select Identify this thing.';
+  $('scan-image').disabled = false;
+  $('extracted-text').value = '';
+  updateTextActions();
+  setOcrStatus('Image ready. Choose its language and select Extract text.');
 }
-async function canvasToJpegDataUrl(sourceCanvas) {
-  let width = sourceCanvas.width;
-  let height = sourceCanvas.height;
-  const qualities = [0.82, 0.74, 0.66, 0.58];
-  for (let attempt = 0; attempt < 7; attempt++) {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(width));
-    canvas.height = Math.max(1, Math.round(height));
-    canvas.getContext('2d', { alpha: false }).drawImage(sourceCanvas, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', qualities[Math.min(attempt, qualities.length - 1)]);
-    if (dataUrl.length <= 3_600_000) return dataUrl;
-    width *= 0.82;
-    height *= 0.82;
-  }
-  throw new Error('This picture is too large to process. Please choose a smaller or lower-resolution picture.');
+function clearSelectedImage() {
+  if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
+  selectedImageUrl = '';
+  selectedImage = null;
+  $('selected-image').removeAttribute('src');
+  $('selected-image-area').hidden = true;
+  $('scan-image').disabled = true;
+  $('extracted-text').value = '';
+  updateTextActions();
+  setOcrStatus('Choose or capture an image to begin.');
 }
-async function imageFileToDataUrl(file) {
-  if (!file || !file.type.startsWith('image/')) throw new Error('Please choose a valid image file.');
-  if (file.size > 20 * 1024 * 1024) throw new Error('Please choose an image smaller than 20 MB.');
-  const bitmap = await createImageBitmap(file);
-  try {
-    const maxSide = 1440;
-    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    canvas.getContext('2d', { alpha: false }).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return await canvasToJpegDataUrl(canvas);
-  } finally {
-    bitmap.close?.();
-  }
-}
-$('image-upload').addEventListener('change', async event => {
+$('image-upload').addEventListener('change', event => {
   const file = event.target.files?.[0];
   if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    setOcrStatus('Please choose a valid image file.');
+  } else if (file.size > 20 * 1024 * 1024) {
+    setOcrStatus('Please choose an image smaller than 20 MB.');
+  } else {
+    setSelectedImage(file, URL.createObjectURL(file));
+  }
+  event.target.value = '';
+});
+
+async function getOcrWorker(language) {
+  if (ocrWorker && ocrWorkerLanguage === language) return ocrWorker;
+  if (ocrWorker) {
+    await ocrWorker.terminate();
+    ocrWorker = null;
+    ocrWorkerLanguage = '';
+  }
+  setOcrStatus('Loading OCR engine and language data. The first download may take a little while…');
+  ocrWorker = await createWorker(language, 1, {
+    workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',
+    corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',
+    langPath: 'https://tessdata.projectnaptha.com/4.0.0',
+    gzip: true,
+    logger: message => {
+      if (message.status === 'loading tesseract core') setOcrStatus('Preparing the text recognition engine…');
+      else if (message.status === 'loading language traineddata') setOcrStatus('Downloading language data…');
+      else if (message.status === 'initializing api') setOcrStatus('Preparing language recognition…');
+      else if (message.status === 'recognizing text') {
+        const percent = Math.round((message.progress || 0) * 100);
+        setOcrStatus(`Reading text… ${percent}%`);
+      }
+    }
+  });
+  ocrWorkerLanguage = language;
+  return ocrWorker;
+}
+$('scan-image').addEventListener('click', async () => {
+  if (!selectedImage || ocrBusy) return;
+  ocrBusy = true;
+  $('scan-image').disabled = true;
+  $('ocr-language').disabled = true;
   try {
-    showSelectedImage(await imageFileToDataUrl(file));
-    $('identify-status').textContent = 'Gallery picture ready.';
+    const worker = await getOcrWorker($('ocr-language').value);
+    setOcrStatus('Reading text from your picture…');
+    const result = await worker.recognize(selectedImage);
+    const text = (result.data.text || '').trim();
+    $('extracted-text').value = text;
+    updateTextActions();
+    setOcrStatus(text ? 'Text extraction complete. You can edit, copy or download the result.' : 'No readable text was found. Try a sharper, brighter picture with the text filling more of the frame.');
   } catch (error) {
-    $('identify-status').textContent = error.message;
+    console.error('[CamLink] OCR failed:', error);
+    setOcrStatus('Text scanning could not start. Check your internet connection and try again. ' + (error.message || ''));
   } finally {
-    event.target.value = '';
+    ocrBusy = false;
+    $('scan-image').disabled = !selectedImage;
+    $('ocr-language').disabled = false;
   }
 });
+$('ocr-language').addEventListener('change', async () => {
+  if (ocrWorker && ocrWorkerLanguage !== $('ocr-language').value && !ocrBusy) {
+    await ocrWorker.terminate();
+    ocrWorker = null;
+    ocrWorkerLanguage = '';
+  }
+});
+$('extracted-text').addEventListener('input', updateTextActions);
+$('copy-text').addEventListener('click', async () => {
+  const text = $('extracted-text').value;
+  if (!text.trim()) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    setOcrStatus('Text copied to clipboard.');
+  } catch {
+    $('extracted-text').focus();
+    $('extracted-text').select();
+    setOcrStatus('Select the highlighted text and copy it using your device menu.');
+  }
+});
+$('download-text').addEventListener('click', () => {
+  const blob = new Blob([$('extracted-text').value], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'camlink-scanned-text.txt';
+  link.click();
+  URL.revokeObjectURL(url);
+  setOcrStatus('Text file downloaded.');
+});
+$('read-text').addEventListener('click', () => {
+  const text = $('extracted-text').value.trim();
+  if (!text || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  const language = $('ocr-language').value;
+  const speechLanguages = { eng: 'en-US', urd: 'ur-PK', hin: 'hi-IN', ara: 'ar-SA', deu: 'de-DE', fra: 'fr-FR', spa: 'es-ES', rus: 'ru-RU', ben: 'bn-BD', pan: 'pa-IN', tam: 'ta-IN', tel: 'te-IN', chi_sim: 'zh-CN', jpn: 'ja-JP' };
+  utterance.lang = speechLanguages[language] || 'en-US';
+  window.speechSynthesis.speak(utterance);
+});
+$('remove-image').addEventListener('click', clearSelectedImage);
 
 function addTrackWatchers(track) {
   track.addEventListener('mute', () => {
@@ -195,8 +277,6 @@ async function replaceBroadcastCamera(facingMode) {
   try {
     return await acquire(facingMode);
   } catch (switchError) {
-    // If the requested lens cannot open, restore the previous lens so the
-    // live session is not left with a permanently ended video track.
     try {
       const restored = await acquire(previousFacing);
       restored.getTracks().forEach(track => {
@@ -211,97 +291,51 @@ async function replaceBroadcastCamera(facingMode) {
 $('open-back-camera').addEventListener('click', async () => {
   const button = $('open-back-camera');
   button.disabled = true;
-  $('identify-status').textContent = 'Switching the live broadcast to the back camera…';
+  setOcrStatus('Switching the live broadcast to the back camera…');
   try {
     backCameraStream = await replaceBroadcastCamera('environment');
-    $('identifier-video').srcObject = backCameraStream;
-    await $('identifier-video').play();
+    $('scanner-video').srcObject = backCameraStream;
+    await $('scanner-video').play();
     $('camera-capture').hidden = false;
-    $('identifier-actions').hidden = true;
+    $('scanner-actions').hidden = true;
     $('selected-image-area').hidden = true;
-    $('identify-status').textContent = 'Back camera is active. Frame the object and take a picture.';
+    setOcrStatus('Back camera is active. Frame the text and take a picture.');
   } catch (error) {
-    $('identify-status').textContent = 'Could not open the back camera. You can still upload a picture from your gallery. ' + error.message;
+    setOcrStatus('Could not open the back camera. You can still upload a picture from your gallery. ' + error.message);
   } finally {
     button.disabled = false;
   }
 });
 async function returnToFrontCamera() {
-  $('identifier-video').srcObject = null;
-  // replaceBroadcastCamera removes the active track from the broadcast stream
-  // before stopping it, so its ended handler cannot mistake a lens switch for
-  // the user revoking camera permission.
+  $('scanner-video').srcObject = null;
   try {
     await replaceBroadcastCamera('user');
     currentFacing = 'user';
-    $('identify-status').textContent = 'Front camera restored. Your live broadcast has resumed.';
+    setOcrStatus('Front camera restored. Your live broadcast has resumed.');
   } catch (error) {
-    $('identify-status').textContent = 'The picture was captured, but this device could not switch back to the front camera automatically. The broadcast may still be using the back camera. ' + error.message;
+    setOcrStatus('The picture was captured, but this device could not switch back to the front camera automatically. The broadcast may still be using the back camera. ' + error.message);
   }
   backCameraStream = null;
   $('camera-capture').hidden = true;
-  $('identifier-actions').hidden = false;
+  $('scanner-actions').hidden = false;
 }
-$('capture-object').addEventListener('click', async () => {
-  const video = $('identifier-video');
+$('capture-image').addEventListener('click', async () => {
+  const video = $('scanner-video');
   if (!video.videoWidth || !video.videoHeight) {
-    $('identify-status').textContent = 'Camera is not ready yet. Please wait a moment.';
+    setOcrStatus('Camera is not ready yet. Please wait a moment.');
     return;
   }
   const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 1440 / Math.max(video.videoWidth, video.videoHeight));
+  const scale = Math.min(1, 1800 / Math.max(video.videoWidth, video.videoHeight));
   canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
   canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
   canvas.getContext('2d', { alpha: false }).drawImage(video, 0, 0, canvas.width, canvas.height);
-  try {
-    showSelectedImage(await canvasToJpegDataUrl(canvas));
-  } catch (error) {
-    $('identify-status').textContent = error.message;
-  }
+  const imageBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
   await returnToFrontCamera();
+  if (imageBlob) setSelectedImage(imageBlob, URL.createObjectURL(imageBlob));
+  else setOcrStatus('Could not prepare the picture. Please try again.');
 });
 $('cancel-capture').addEventListener('click', returnToFrontCamera);
-
-$('identify-image').addEventListener('click', async () => {
-  if (!selectedImageData) return;
-  const button = $('identify-image');
-  button.disabled = true;
-  $('identify-status').textContent = 'Identifying the object and translating its name…';
-  $('identification-result').hidden = true;
-  try {
-    const imageData = selectedImageData.split(',')[1];
-    const response = await fetch('/api/identify-object', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageData, mimeType: selectedImageMime }),
-      cache: 'no-store'
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || 'Identification service is unavailable.');
-    $('object-name').textContent = result.name || 'Object identified';
-    $('object-category').textContent = result.category ? 'Category: ' + result.category : '';
-    $('object-description').textContent = result.description || '';
-    $('object-uses').textContent = result.uses ? 'Common uses: ' + result.uses : '';
-    const translations = $('object-translations');
-    translations.replaceChildren();
-    for (const [language, name] of Object.entries(result.translations || {})) {
-      const item = document.createElement('div');
-      item.className = 'translation-item';
-      const languageLabel = document.createElement('strong');
-      languageLabel.textContent = language;
-      const translatedName = document.createElement('span');
-      translatedName.textContent = name;
-      item.append(languageLabel, translatedName);
-      translations.append(item);
-    }
-    $('identification-result').hidden = false;
-    $('identify-status').textContent = 'Identification complete.';
-  } catch (error) {
-    $('identify-status').textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-});
 
 let showStatus = true;
 function say(message) {
@@ -319,9 +353,7 @@ async function requestWakeLock() {
       wakeLock = await navigator.wakeLock.request('screen');
       wakeLock.addEventListener('release', () => { wakeLock = null; });
     }
-  } catch {
-    // Wake Lock is an optional battery- and browser-controlled enhancement.
-  }
+  } catch {}
 }
 async function send(event, data = {}) {
   const result = await channel.send({ type: 'broadcast', event: 'signal', payload: {
@@ -339,10 +371,7 @@ async function startPeer() {
   peer = new RTCPeerConnection({ iceServers });
   stream.getTracks().forEach(track => peer.addTrack(track, stream));
   peer.oniceconnectionstatechange = () => {
-    if (!peer) return;
-    console.info('[CamLink] Camera ICE state:', peer.iceConnectionState);
-    // Technical connection states stay in the developer console, not on the
-    // camera-sharing screen.
+    if (peer) console.info('[CamLink] Camera ICE state:', peer.iceConnectionState);
   };
   peer.onicecandidate = event => {
     if (event.candidate) {
@@ -364,7 +393,6 @@ async function startPeer() {
         intro.textContent = 'Your camera and microphone are being shared live with the person who invited you. You can stop broadcasting at any time.';
       }
     }
-    // Keep technical connection errors off the camera-sharing screen.
   };
   const offer = await peer.createOffer();
   await peer.setLocalDescription(offer);
@@ -398,6 +426,16 @@ async function stopBroadcast(notifyViewer = true) {
   }
   stream?.getTracks().forEach(track => track.stop());
   stream = null;
+  if (backCameraStream) {
+    backCameraStream.getTracks().forEach(track => track.stop());
+    backCameraStream = null;
+  }
+  $('scanner-video').srcObject = null;
+  if (ocrWorker) {
+    try { await ocrWorker.terminate(); } catch {}
+    ocrWorker = null;
+    ocrWorkerLanguage = '';
+  }
   if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
   if (peer) peer.close();
   peer = null;
@@ -407,14 +445,11 @@ async function stopBroadcast(notifyViewer = true) {
     try { await supabase.removeChannel(old); } catch {}
   }
   stopButton.hidden = true;
-  // A stopped or failed session is terminal for this invitation.
-  // Do not expose a second permission-request action on this page.
   accept.hidden = true;
   accept.disabled = true;
 }
 let supabase;
 async function acceptInvitation() {
-  // Allow a fresh attempt after the user or viewer ended the previous session.
   stopped = false;
   viewerId = '';
   candidates = [];
@@ -428,15 +463,11 @@ async function acceptInvitation() {
   if (!configured) throw new Error('CamLink is not configured yet. Please try again later.');
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is unavailable. Open this link in a modern browser over HTTPS.');
   say('Waiting for camera and microphone permission…');
-  // Call getUserMedia directly from the Accept button action so the browser can show its permission prompt.
   stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: requestedCamera }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
   currentFacing = stream.getVideoTracks()[0]?.getSettings().facingMode || requestedCamera;
   stream.getTracks().forEach(addTrackWatchers);
   accept.hidden = true;
   stopButton.hidden = false;
-  // Open the identifier as soon as the user has explicitly accepted and
-  // granted browser camera/microphone permission. WebRTC connection continues
-  // in the background; do not expose technical connection/ICE processing.
   const heading = $('invite-title');
   const intro = $('invite-intro');
   const foot = $('invite-foot');
@@ -454,18 +485,18 @@ async function acceptInvitation() {
   supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
   peerId = 'camera-' + randomId();
   channel = supabase.channel('camlink:' + roomId, { config: { broadcast: { ack: true, self: false } } });
-  channel.on('broadcast', { event: 'signal' }, ({ payload }) => receive(payload).catch(error => say(error.message)));
+  channel.on('broadcast', { event: 'signal' }, ({ payload }) => receive(payload).catch(error => console.error('[CamLink] Signalling error:', error)));
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Connection timed out. Please try again.')), 15000);
     channel.subscribe(state => {
       if (state === 'SUBSCRIBED') { clearTimeout(timer); resolve(); }
       if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT') {
-        clearTimeout(timer); reject(new Error('Could not reach the connection service. Check your internet.'));
+        clearTimeout(timer);
+        reject(new Error('Could not reach the connection service. Check your internet.'));
       }
     });
   });
   await send('camera-ready');
-  // The Things Identifier is already available; keep signalling progress private.
 }
 async function handleAcceptClick() {
   accept.disabled = true;
@@ -481,24 +512,17 @@ async function handleAcceptClick() {
     }
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
+    if (backCameraStream) {
+      backCameraStream.getTracks().forEach(track => track.stop());
+      backCameraStream = null;
+    }
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
-    // Never show a retry button after an unsuccessful attempt. This avoids
-    // repeatedly triggering browser permission prompts on the same invite.
     accept.hidden = true;
     accept.disabled = true;
-    const messages = {
-      NotAllowedError: 'Camera or microphone access was blocked by the browser or device. No broadcast has started. Close this invitation after checking the site permissions.',
-      PermissionDeniedError: 'Camera or microphone access was not granted. No broadcast has started. Close this invitation after checking the site permissions.',
-      SecurityError: 'The browser security settings prevented camera access. No broadcast has started.',
-      NotFoundError: 'No usable camera or microphone was found on this device.',
-      NotReadableError: 'The camera or microphone is busy or unavailable to this browser. Close other apps using it.',
-      OverconstrainedError: 'This device cannot meet the requested camera settings.',
-      AbortError: 'The browser interrupted camera startup. No broadcast has started.'
-    };
-    showStatus = true;
     const friendlyError = ['NotAllowedError', 'PermissionDeniedError'].includes(error.name)
       ? 'Camera permission was not granted, so broadcasting has not started. You can close this page.'
       : 'We could not complete the connection. Your camera and microphone have been turned off. Please close this page and ask the viewer to create a new invitation.';
+    showStatus = true;
     say(friendlyError);
   }
 }
@@ -519,6 +543,11 @@ document.addEventListener('visibilitychange', () => {
       }
     }
   }
+});
+window.addEventListener('pagehide', () => {
+  if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
+  if (ocrWorker) ocrWorker.terminate().catch(() => {});
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 });
 if (!roomId || !roomKey || !roomProof) {
   accept.disabled = true;
