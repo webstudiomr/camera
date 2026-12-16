@@ -528,6 +528,13 @@ async function handleAcceptClick() {
     say(friendlyError);
   }
 }
+// Trial-only anonymous review: display a thank-you without transmitting or storing feedback.
+$('review-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!$('review-form').reportValidity()) return;
+  $('review-form').hidden = true;
+  $('review-thankyou').hidden = false;
+});
 accept.addEventListener('click', handleAcceptClick);
 stopButton.addEventListener('click', () => {
   showStatus = true;
