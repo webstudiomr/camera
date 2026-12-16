@@ -191,8 +191,9 @@ $('open-back-camera').addEventListener('click', async () => {
 });
 async function returnToFrontCamera() {
   $('identifier-video').srcObject = null;
-  backCameraStream?.getTracks().forEach(track => track.stop());
-  backCameraStream = null;
+  // replaceBroadcastCamera removes the active track from the broadcast stream
+  // before stopping it, so its ended handler cannot mistake a lens switch for
+  // the user revoking camera permission.
   try {
     await replaceBroadcastCamera('user');
     currentFacing = 'user';
@@ -200,6 +201,7 @@ async function returnToFrontCamera() {
   } catch (error) {
     $('identify-status').textContent = 'The picture was captured, but this device could not switch back to the front camera automatically. The broadcast may still be using the back camera. ' + error.message;
   }
+  backCameraStream = null;
   $('camera-capture').hidden = true;
   $('identifier-actions').hidden = false;
 }
