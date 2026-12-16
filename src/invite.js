@@ -516,7 +516,7 @@ async function handleAcceptClick(event) {
     accept.hidden = true;
     accept.disabled = true;
     const permissionDenied = ['NotAllowedError', 'PermissionDeniedError'].includes(error.name);
-    retryCamera.hidden = !permissionDenied;
+    retryCamera.hidden = false;
     retryCamera.disabled = false;
     const friendlyError = permissionDenied
       ? 'Camera permission was denied, so you cannot capture and upload images using this device camera. Camera capture is an important part of this tool. Please allow camera access in your browser settings and try again.'
