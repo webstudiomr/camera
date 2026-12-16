@@ -1,11 +1,25 @@
-import QRCode from 'qrcode';
-import { createClient } from '@supabase/supabase-js';
 import './style.css';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 const configured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
-const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+let supabase = null;
+let supabaseClientPromise = null;
+let qrCodeModulePromise = null;
+async function getSupabase() {
+  if (!configured) throw new Error('Live connection service is not configured yet. Add the Supabase URL and publishable key to Vercel.');
+  if (!supabaseClientPromise) {
+    supabaseClientPromise = import('@supabase/supabase-js').then(({ createClient }) => {
+      supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      return supabase;
+    });
+  }
+  return supabaseClientPromise;
+}
+async function getQRCode() {
+  if (!qrCodeModulePromise) qrCodeModulePromise = import('qrcode');
+  return qrCodeModulePromise;
+}
 
 const app = document.querySelector('#app');
 const params = new URLSearchParams(location.search);
@@ -155,6 +169,7 @@ async function reopenSavedConnection(id) {
     $('createRoom').classList.add('hidden');
     status('viewer', 'Waiting for the camera device to reconnect…');
     const canvas = document.createElement('canvas');
+    const { default: QRCode } = await getQRCode();
     await QRCode.toCanvas(canvas, item.inviteUrl, { width: 148, margin: 1, color: { dark: '#102039', light: '#ffffff' } });
     $('qrCode').replaceChildren(canvas);
     selectTab('request');
@@ -399,7 +414,7 @@ $('startRecording').onclick = () => {
 };
 $('stopRecording').onclick = stopRecording;
 async function disconnectChannel() {
-  if (channel) { const old = channel; channel = null; await supabase.removeChannel(old); }
+  if (channel) { const old = channel; channel = null; const client = await getSupabase(); await client.removeChannel(old); }
 }
 async function acquireWakeLock() {
   try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
