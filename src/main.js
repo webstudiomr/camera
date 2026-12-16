@@ -289,18 +289,23 @@ $('startRecording').onclick = () => {
     if (recordingUrl) { URL.revokeObjectURL(recordingUrl); recordingUrl = null; }
     $('downloadRecording').classList.add('hidden');
     recordingChunks = [];
-    const preferredTypes = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const preferredTypes = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4;codecs=avc1,mp4a',
+      'video/mp4'
+    ];
     const mimeType = preferredTypes.find(type => MediaRecorder.isTypeSupported(type));
-    mediaRecorder = new MediaRecorder(recordingStream, mimeType ? { mimeType } : undefined);
+    if (!mimeType) throw new Error('MP4 recording is not supported by this browser. Please use a browser with MP4 MediaRecorder support.');
+    mediaRecorder = new MediaRecorder(recordingStream, { mimeType });
     mediaRecorder.ondataavailable = event => { if (event.data?.size) recordingChunks.push(event.data); };
     mediaRecorder.onerror = () => setRecordingStatus('Recording error. Please try again.');
     mediaRecorder.onstop = () => {
       if (!recordingChunks.length) { setRecordingStatus('No recording data was captured.'); return; }
-      const blob = new Blob(recordingChunks, { type: mediaRecorder.mimeType || 'video/webm' });
+      const blob = new Blob(recordingChunks, { type: mediaRecorder.mimeType || 'video/mp4' });
       recordingUrl = URL.createObjectURL(blob);
       const download = $('downloadRecording');
       download.href = recordingUrl;
-      download.download = 'CamLink-recording-' + new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
+      download.download = 'CamLink-recording-' + new Date().toISOString().replace(/[:.]/g, '-') + '.mp4';
       download.classList.remove('hidden');
       $('startRecording').disabled = !recordingStream?.getTracks().some(track => track.readyState === 'live');
       setRecordingStatus('Recording ready to download (' + (blob.size / 1048576).toFixed(1) + ' MB).');
