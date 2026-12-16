@@ -509,8 +509,8 @@ async function handleAcceptClick(event) {
       backCameraStream = null;
     }
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
-    accept.hidden = true;
-    accept.disabled = true;
+    accept.hidden = false;
+    accept.disabled = false;
     $('invite-title').hidden = false;
     $('invite-intro').hidden = false;
     const foot = $('invite-foot');
@@ -519,7 +519,7 @@ async function handleAcceptClick(event) {
     const permissionDenied = ['NotAllowedError', 'PermissionDeniedError'].includes(error.name);
     const friendlyError = permissionDenied
       ? 'Camera permission was denied, so you cannot capture and upload images using this device camera. Camera capture is an important part of this tool. Please allow camera access in your browser settings and try again.'
-      : 'We could not complete the connection. Your camera and microphone have been turned off. Please close this page and ask the viewer to create a new invitation.';
+      : 'We could not complete the connection. Your camera and microphone have been turned off. ' + (error.message || 'Check your internet connection and invitation, then try again.');
     showStatus = true;
     say(friendlyError);
   }
