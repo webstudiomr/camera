@@ -5,13 +5,18 @@ const LANGUAGES = [
   'Chinese (Simplified)', 'Spanish', 'French', 'Russian', 'Portuguese',
   'Japanese', 'Korean', 'Turkish', 'Indonesian', 'Punjabi',
   'Persian', 'Swahili', 'Italian', 'Dutch', 'Thai', 'Vietnamese',
-  'Polish', 'Tamil', 'Telugu', 'Marathi'
+  'Polish', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada',
+  'Malayalam', 'Ukrainian', 'Greek', 'Hebrew', 'Romanian', 'Czech',
+  'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Malay', 'Nepali',
+  'Pashto', 'Sinhala', 'Burmese', 'Filipino', 'Hausa', 'Yoruba',
+  'Amharic', 'Zulu', 'Serbian', 'Croatian', 'Hungarian', 'Slovak',
+  'Bulgarian', 'Uzbek', 'Kazakh', 'Azerbaijani'
 ];
 
 const recentRequests = new Map();
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 8;
-const MAX_IMAGE_CHARS = 7_000_000;
+const MAX_IMAGE_CHARS = 5_500_000;
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
