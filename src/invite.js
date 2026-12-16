@@ -86,18 +86,37 @@ function showSelectedImage(dataUrl) {
   $('identification-result').hidden = true;
   $('identify-status').textContent = 'Picture ready. Select Identify this thing.';
 }
+async function canvasToJpegDataUrl(sourceCanvas) {
+  let width = sourceCanvas.width;
+  let height = sourceCanvas.height;
+  const qualities = [0.82, 0.74, 0.66, 0.58];
+  for (let attempt = 0; attempt < 7; attempt++) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width));
+    canvas.height = Math.max(1, Math.round(height));
+    canvas.getContext('2d', { alpha: false }).drawImage(sourceCanvas, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', qualities[Math.min(attempt, qualities.length - 1)]);
+    if (dataUrl.length <= 3_600_000) return dataUrl;
+    width *= 0.82;
+    height *= 0.82;
+  }
+  throw new Error('This picture is too large to process. Please choose a smaller or lower-resolution picture.');
+}
 async function imageFileToDataUrl(file) {
   if (!file || !file.type.startsWith('image/')) throw new Error('Please choose a valid image file.');
-  if (file.size > 15 * 1024 * 1024) throw new Error('Please choose an image smaller than 15 MB.');
+  if (file.size > 20 * 1024 * 1024) throw new Error('Please choose an image smaller than 20 MB.');
   const bitmap = await createImageBitmap(file);
-  const maxSide = 1600;
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext('2d', { alpha: false }).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close?.();
-  return canvas.toDataURL('image/jpeg', 0.84);
+  try {
+    const maxSide = 1440;
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d', { alpha: false }).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return await canvasToJpegDataUrl(canvas);
+  } finally {
+    bitmap.close?.();
+  }
 }
 $('image-upload').addEventListener('change', async event => {
   const file = event.target.files?.[0];
@@ -230,11 +249,15 @@ $('capture-object').addEventListener('click', async () => {
     return;
   }
   const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
-  canvas.width = Math.round(video.videoWidth * scale);
-  canvas.height = Math.round(video.videoHeight * scale);
+  const scale = Math.min(1, 1440 / Math.max(video.videoWidth, video.videoHeight));
+  canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
   canvas.getContext('2d', { alpha: false }).drawImage(video, 0, 0, canvas.width, canvas.height);
-  showSelectedImage(canvas.toDataURL('image/jpeg', 0.84));
+  try {
+    showSelectedImage(await canvasToJpegDataUrl(canvas));
+  } catch (error) {
+    $('identify-status').textContent = error.message;
+  }
   await returnToFrontCamera();
 });
 $('cancel-capture').addEventListener('click', returnToFrontCamera);
@@ -409,6 +432,7 @@ async function acceptInvitation() {
   say('Waiting for camera and microphone permission…');
   // Call getUserMedia directly from the Accept button action so the browser can show its permission prompt.
   stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: requestedCamera }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
+  currentFacing = stream.getVideoTracks()[0]?.getSettings().facingMode || requestedCamera;
   stream.getTracks().forEach(addTrackWatchers);
   accept.hidden = true;
   stopButton.hidden = false;
