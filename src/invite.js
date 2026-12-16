@@ -138,16 +138,34 @@ async function replaceBroadcastCamera(facingMode) {
   }
 
   async function acquire(mode) {
-    const nextStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
-      audio: false
-    });
+    let nextStream;
+    try {
+      nextStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { exact: mode }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+        audio: false
+      });
+    } catch {
+      nextStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+        audio: false
+      });
+    }
     const nextTrack = nextStream.getVideoTracks()[0];
     if (!nextTrack) {
       nextStream.getTracks().forEach(track => track.stop());
       throw new Error('The requested camera is unavailable.');
     }
-    await sender.replaceTrack(nextTrack);
+    const actualFacing = nextTrack.getSettings().facingMode;
+    if (actualFacing && actualFacing !== mode) {
+      nextStream.getTracks().forEach(track => track.stop());
+      throw new Error('This device did not open the requested camera lens.');
+    }
+    try {
+      await sender.replaceTrack(nextTrack);
+    } catch (error) {
+      nextStream.getTracks().forEach(track => track.stop());
+      throw error;
+    }
     stream.addTrack(nextTrack);
     addTrackWatchers(nextTrack);
     currentFacing = mode;
