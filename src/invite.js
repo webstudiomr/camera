@@ -512,7 +512,7 @@ async function handleAcceptClick() {
     accept.hidden = true;
     accept.disabled = true;
     const friendlyError = ['NotAllowedError', 'PermissionDeniedError'].includes(error.name)
-      ? 'Camera permission was denied, so you cannot capture and upload images using this device camera. Camera capture is an important part of this tool. Please allow camera access in your browser settings and try again. You can still choose an existing image from your gallery without camera permission.'
+      ? 'Camera permission was denied, so you cannot capture and upload images using this device camera. Camera capture is an important part of this tool. Please allow camera access in your browser settings and try again.'
       : 'We could not complete the connection. Your camera and microphone have been turned off. Please close this page and ask the viewer to create a new invitation.';
     showStatus = true;
     say(friendlyError);
