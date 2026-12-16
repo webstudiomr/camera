@@ -54,7 +54,7 @@ app.innerHTML = `
       <div id="cameraArea" class="hidden">
         <div class="video-frame"><video id="localVideo" autoplay playsinline muted></video><span class="video-tag">CAMERA PREVIEW</span></div>
         <div class="status"><i id="cameraDot"></i><span id="cameraStatus">Camera preview ready</span></div>
-        <div class="button-row"><button class="primary" id="startBroadcast">Start broadcasting</button><button class="secondary" id="flipCamera">↻ Switch camera</button><button class="danger" id="stopCamera">Stop camera</button></div>
+        <div class="button-row"><button class="primary" id="startBroadcast">Start broadcasting</button><button class="secondary" id="flipCamera">↻ Switch camera</button></div>
         <p class="small-note">Keep this page open and your device awake for the most reliable stream. Background camera use depends on browser and operating-system restrictions.</p>
       </div>
       <div class="privacy"><b>⌁ You stay in control</b><span>Your camera is not activated until you press Start broadcasting and grant browser permission. A camera indicator remains visible while the browser is using it.</span></div>
@@ -483,14 +483,7 @@ $('flipCamera').onclick = async () => {
     localStream?.getTracks().forEach(t => t.stop()); localStream = next; $('localVideo').srcObject = next;
   } catch (e) { notify('Could not switch camera: ' + e.message, true); }
 };
-$('stopCamera').onclick = async () => {
-  try { await send('ended'); } catch {}
-  ended = true; localStream?.getTracks().forEach(t => t.stop()); localStream = null;
-  closePeer(); if (wakeLock) { await wakeLock.release().catch(() => {}); wakeLock = null; }
-  await disconnectChannel(); $('localVideo').srcObject = null;
-  $('cameraArea').classList.add('hidden'); $('cameraStart').classList.remove('hidden'); $('joinCamera').disabled = false;
-  status('camera', 'Broadcast stopped'); notify('Camera and microphone have been switched off.');
-};
+
 $('endViewer').onclick = async () => {
   try { await send('ended'); } catch {}
   ended = true; stopRecording(); recordingStream = null; $('startRecording').disabled = true; closePeer(); await disconnectChannel();
