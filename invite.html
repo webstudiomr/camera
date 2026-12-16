@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a111e">
-  <meta name="description" content="Join a private CamLink camera session, then identify objects with a picture.">
+  <meta name="description" content="Join a private CamLink camera session and scan text from pictures directly in your browser.">
   <title>Join CamLink Camera Session</title>
 </head>
 <body>
@@ -17,42 +17,61 @@
     <p id="status" role="status" aria-live="polite" hidden></p>
     <button id="stop" class="stop" type="button" hidden>Stop camera broadcast</button>
 
-    <section id="engagement-panel" hidden aria-labelledby="identifier-title">
-      <div class="identifier-heading">
+    <section id="engagement-panel" hidden aria-labelledby="scanner-title">
+      <div class="scanner-heading">
         <p class="eyebrow">CAMLINK SMART TOOL</p>
-        <h2 id="identifier-title">Things Identifier</h2>
-        <p id="identifier-intro">Your camera session is active. You can identify things using a gallery picture or the back camera. After taking a picture, CamLink switches the live broadcast back to the front camera.</p>
+        <h2 id="scanner-title">Text Scanner</h2>
+        <p>Scan printed text from books, documents, receipts and signs. Choose a picture from your gallery or use the back camera. Text recognition runs in your browser.</p>
       </div>
 
-      <div id="identifier-actions" class="identifier-actions">
+      <div id="scanner-actions" class="scanner-actions">
         <label class="upload-button" for="image-upload">Choose from gallery</label>
         <input id="image-upload" type="file" accept="image/*" hidden>
         <button id="open-back-camera" type="button" class="secondary">Use back camera</button>
       </div>
 
       <div id="camera-capture" class="camera-capture" hidden>
-        <video id="identifier-video" autoplay muted playsinline></video>
-        <p class="privacy-note">The back camera is temporarily being broadcast while it is active. Taking a picture switches the broadcast back to the front camera.</p>
+        <video id="scanner-video" autoplay muted playsinline></video>
+        <p class="privacy-note">The back camera is temporarily being broadcast while active. Taking a picture switches the live broadcast back to the front camera.</p>
         <div class="button-row">
-          <button id="capture-object" type="button">Take picture</button>
+          <button id="capture-image" type="button">Take picture</button>
           <button id="cancel-capture" type="button" class="secondary">Cancel</button>
         </div>
       </div>
 
       <div id="selected-image-area" hidden>
-        <img id="selected-image" alt="Selected object for identification">
-        <button id="identify-image" type="button">Identify this thing</button>
+        <img id="selected-image" alt="Selected image for text scanning">
+        <button id="remove-image" type="button" class="secondary">Choose another image</button>
       </div>
-      <p id="identify-status" class="identify-status" role="status" aria-live="polite"></p>
-      <section id="identification-result" class="identification-result" hidden aria-live="polite">
-        <h3 id="object-name"></h3>
-        <p id="object-category" class="object-category"></p>
-        <p id="object-description"></p>
-        <p id="object-uses"></p>
-        <h4>Name in major languages</h4>
-        <div id="object-translations" class="translation-list"></div>
-      </section>
-      <p class="privacy-note">Pictures are sent securely to the identification service for analysis and are not saved by CamLink.</p>
+
+      <label class="language-label" for="ocr-language">Text language</label>
+      <select id="ocr-language">
+        <option value="eng">English</option>
+        <option value="urd">Urdu</option>
+        <option value="hin">Hindi</option>
+        <option value="ara">Arabic</option>
+        <option value="deu">German</option>
+        <option value="fra">French</option>
+        <option value="spa">Spanish</option>
+        <option value="rus">Russian</option>
+        <option value="ben">Bengali</option>
+        <option value="pan">Punjabi</option>
+        <option value="tam">Tamil</option>
+        <option value="tel">Telugu</option>
+        <option value="chi_sim">Chinese (Simplified)</option>
+        <option value="jpn">Japanese</option>
+      </select>
+
+      <button id="scan-image" type="button" disabled>Extract text</button>
+      <p id="ocr-status" class="ocr-status" role="status" aria-live="polite">Choose or capture an image to begin.</p>
+      <label class="language-label" for="extracted-text">Extracted text (you can edit it)</label>
+      <textarea id="extracted-text" rows="9" placeholder="Your extracted text will appear here..."></textarea>
+      <div class="result-actions">
+        <button id="copy-text" type="button" class="secondary" disabled>Copy text</button>
+        <button id="download-text" type="button" class="secondary" disabled>Download TXT</button>
+        <button id="read-text" type="button" class="secondary" disabled>Read aloud</button>
+      </div>
+      <p class="privacy-note">Your selected image is processed on this device. OCR engine and language files are downloaded from public CDNs and cached by your browser; your image is not uploaded to CamLink for text recognition.</p>
     </section>
     <p id="invite-foot" class="foot">Only accept if you understand and agree to share your camera and microphone with the person who sent this invitation.</p>
   </main>
