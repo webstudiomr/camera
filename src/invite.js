@@ -387,13 +387,6 @@ async function startPeer() {
     console.info('[CamLink] Camera peer state:', peer.connectionState);
     if (peer.connectionState === 'connected') {
       applyOutgoingQuality('360p');
-      const heading = $('invite-title');
-      if (heading) heading.textContent = 'Your broadcast is live';
-      const intro = $('invite-intro');
-      if (intro) {
-        intro.hidden = false;
-        intro.textContent = 'Connection established. You can use the Text Scanner below while your session is active.';
-      }
     }
   };
   const offer = await peer.createOffer();
@@ -470,14 +463,9 @@ async function acceptInvitation() {
   stream.getTracks().forEach(addTrackWatchers);
   accept.hidden = true;
   stopButton.hidden = false;
-  const heading = $('invite-title');
-  const intro = $('invite-intro');
+  $('invite-title').hidden = true;
+  $('invite-intro').hidden = true;
   const foot = $('invite-foot');
-  if (heading) heading.textContent = 'Your camera is ready';
-  if (intro) {
-    intro.hidden = false;
-    intro.textContent = 'Your session is ready. You can use the Text Scanner below whenever you like.';
-  }
   if (foot) foot.hidden = true;
   $('engagement-panel').hidden = false;
   status.hidden = true;
