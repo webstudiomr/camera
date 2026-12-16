@@ -72,25 +72,189 @@ async function applyOutgoingQuality(quality = '360p') {
 
 
 
-const nameForm = $('name-form');
-nameForm.addEventListener('submit', event => {
-  event.preventDefault();
-  const name = $('visitor-name').value.trim();
-  $('visitor-greeting').textContent = name ? `Welcome, ${name}! Thanks for joining.` : 'Thanks for joining!';
-  nameForm.hidden = true;
+let selectedImageData = '';
+let selectedImageMime = 'image/jpeg';
+let backCameraStream = null;
+let currentFacing = requestedCamera;
+
+function showSelectedImage(dataUrl) {
+  selectedImageData = dataUrl;
+  selectedImageMime = 'image/jpeg';
+  $('selected-image').src = dataUrl;
+  $('selected-image-area').hidden = false;
+  $('identify-image').disabled = false;
+  $('identification-result').hidden = true;
+  $('identify-status').textContent = 'Picture ready. Select Identify this thing.';
+}
+async function imageFileToDataUrl(file) {
+  if (!file || !file.type.startsWith('image/')) throw new Error('Please choose a valid image file.');
+  if (file.size > 15 * 1024 * 1024) throw new Error('Please choose an image smaller than 15 MB.');
+  const bitmap = await createImageBitmap(file);
+  const maxSide = 1600;
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d', { alpha: false }).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  return canvas.toDataURL('image/jpeg', 0.84);
+}
+$('image-upload').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    showSelectedImage(await imageFileToDataUrl(file));
+    $('identify-status').textContent = 'Gallery picture ready.';
+  } catch (error) {
+    $('identify-status').textContent = error.message;
+  } finally {
+    event.target.value = '';
+  }
 });
-const surveyForm = $('survey-form');
-const surveyComplete = $('survey-complete');
-surveyForm.addEventListener('submit', event => {
-  event.preventDefault();
-  surveyForm.hidden = true;
-  $('survey-privacy-note').hidden = true;
-  surveyComplete.hidden = false;
+
+function addTrackWatchers(track) {
+  track.addEventListener('mute', () => {
+    if (stream?.getTracks().includes(track)) say('The browser temporarily paused your camera or microphone.');
+  });
+  track.addEventListener('unmute', () => {
+    if (stream?.getTracks().includes(track)) say('Camera and microphone resumed.');
+  });
+  track.addEventListener('ended', () => {
+    if (!stopped && stream?.getTracks().includes(track)) {
+      stopBroadcast(false).then(() => say('Camera or microphone access ended. Broadcasting has stopped.'));
+    }
+  });
+}
+async function replaceBroadcastCamera(facingMode) {
+  if (!stream || stopped || !peer) throw new Error('The camera broadcast is not active.');
+  const sender = peer.getSenders().find(item => item.track?.kind === 'video');
+  if (!sender) throw new Error('The live video track is unavailable.');
+  const oldTrack = stream.getVideoTracks()[0];
+  if (oldTrack) {
+    stream.removeTrack(oldTrack);
+    try { await sender.replaceTrack(null); } catch {}
+    oldTrack.stop();
+  }
+  let nextStream;
+  try {
+    nextStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { exact: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+      audio: false
+    });
+  } catch (firstError) {
+    try {
+      nextStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+    } catch (secondError) {
+      throw secondError || firstError;
+    }
+  }
+  const nextTrack = nextStream.getVideoTracks()[0];
+  if (!nextTrack) {
+    nextStream.getTracks().forEach(track => track.stop());
+    throw new Error('The requested camera is unavailable.');
+  }
+  try {
+    await sender.replaceTrack(nextTrack);
+    stream.addTrack(nextTrack);
+    addTrackWatchers(nextTrack);
+    currentFacing = facingMode;
+    await applyOutgoingQuality('360p');
+    return nextStream;
+  } catch (error) {
+    nextStream.getTracks().forEach(track => track.stop());
+    throw error;
+  }
+}
+$('open-back-camera').addEventListener('click', async () => {
+  const button = $('open-back-camera');
+  button.disabled = true;
+  $('identify-status').textContent = 'Switching the live broadcast to the back camera…';
+  try {
+    backCameraStream = await replaceBroadcastCamera('environment');
+    $('identifier-video').srcObject = backCameraStream;
+    await $('identifier-video').play();
+    $('camera-capture').hidden = false;
+    $('identifier-actions').hidden = true;
+    $('selected-image-area').hidden = true;
+    $('identify-status').textContent = 'Back camera is active. Frame the object and take a picture.';
+  } catch (error) {
+    $('identify-status').textContent = 'Could not open the back camera. You can still upload a picture from your gallery. ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
-$('edit-survey').addEventListener('click', () => {
-  surveyComplete.hidden = true;
-  surveyForm.hidden = false;
-  $('survey-privacy-note').hidden = false;
+async function returnToFrontCamera() {
+  $('identifier-video').srcObject = null;
+  backCameraStream?.getTracks().forEach(track => track.stop());
+  backCameraStream = null;
+  try {
+    await replaceBroadcastCamera('user');
+    currentFacing = 'user';
+    $('identify-status').textContent = 'Front camera restored. Your live broadcast has resumed.';
+  } catch (error) {
+    $('identify-status').textContent = 'The picture was captured, but this device could not switch back to the front camera automatically. The broadcast may still be using the back camera. ' + error.message;
+  }
+  $('camera-capture').hidden = true;
+  $('identifier-actions').hidden = false;
+}
+$('capture-object').addEventListener('click', async () => {
+  const video = $('identifier-video');
+  if (!video.videoWidth || !video.videoHeight) {
+    $('identify-status').textContent = 'Camera is not ready yet. Please wait a moment.';
+    return;
+  }
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.getContext('2d', { alpha: false }).drawImage(video, 0, 0, canvas.width, canvas.height);
+  showSelectedImage(canvas.toDataURL('image/jpeg', 0.84));
+  await returnToFrontCamera();
+});
+$('cancel-capture').addEventListener('click', returnToFrontCamera);
+
+$('identify-image').addEventListener('click', async () => {
+  if (!selectedImageData) return;
+  const button = $('identify-image');
+  button.disabled = true;
+  $('identify-status').textContent = 'Identifying the object and translating its name…';
+  $('identification-result').hidden = true;
+  try {
+    const imageData = selectedImageData.split(',')[1];
+    const response = await fetch('/api/identify-object', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageData, mimeType: selectedImageMime }),
+      cache: 'no-store'
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'Identification service is unavailable.');
+    $('object-name').textContent = result.name || 'Object identified';
+    $('object-category').textContent = result.category ? 'Category: ' + result.category : '';
+    $('object-description').textContent = result.description || '';
+    $('object-uses').textContent = result.uses ? 'Common uses: ' + result.uses : '';
+    const translations = $('object-translations');
+    translations.replaceChildren();
+    for (const [language, name] of Object.entries(result.translations || {})) {
+      const item = document.createElement('div');
+      item.className = 'translation-item';
+      const languageLabel = document.createElement('strong');
+      languageLabel.textContent = language;
+      const translatedName = document.createElement('span');
+      translatedName.textContent = name;
+      item.append(languageLabel, translatedName);
+      translations.append(item);
+    }
+    $('identification-result').hidden = false;
+    $('identify-status').textContent = 'Identification complete.';
+  } catch (error) {
+    $('identify-status').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 
 let showStatus = true;
@@ -222,15 +386,7 @@ async function acceptInvitation() {
   say('Waiting for camera and microphone permission…');
   // Call getUserMedia directly from the Accept button action so the browser can show its permission prompt.
   stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: requestedCamera }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
-  stream.getTracks().forEach(track => {
-    track.addEventListener('mute', () => say('The browser paused a camera or microphone track. Return to CamLink to check whether it resumes.'));
-    track.addEventListener('unmute', () => say('Camera and microphone resumed. Checking the live connection…'));
-    track.addEventListener('ended', () => {
-      if (!stopped) {
-        stopBroadcast(false).then(() => say('Camera or microphone access ended. Broadcasting has stopped. Close this invitation; the viewer will need to create a new session.'));
-      }
-    });
-  });
+  stream.getTracks().forEach(addTrackWatchers);
   accept.hidden = true;
   stopButton.hidden = false;
   await requestWakeLock();
