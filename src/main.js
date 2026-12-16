@@ -20,7 +20,7 @@ app.innerHTML = `
     <nav class="tabs"><button class="tab active" data-tab="request">I want to view</button><button class="tab" data-tab="camera">I will share camera</button></nav>
     <section class="view active" id="request">
       <div class="section-head"><div><h2>Request a camera connection</h2><p>Create a private link on this device, then open it on the device whose camera you want to use.</p></div><span class="step">01 / VIEWER</span></div>
-      <div class="camera-choice"><label for="requestedCamera">Camera on the invited device</label><select id="requestedCamera"><option value="user" selected>Front camera (default)</option><option value="environment">Back camera</option></select><p class="small-note">This preference is included in the invitation. The camera device will request the selected camera when its owner accepts.</p></div>
+      <div class="camera-choice"><label for="linkName">Name this camera link</label><input id="linkName" type="text" placeholder="e.g. Home camera, Office camera" autocomplete="off"><label for="requestedCamera" style="margin-top:12px">Camera on the invited device</label><select id="requestedCamera"><option value="user" selected>Front camera (default)</option><option value="environment">Back camera</option></select><p class="small-note">This preference is included in the invitation. The camera device will request the selected camera when its owner accepts.</p></div>
       <button class="primary" id="createRoom">Generate camera link <span>↗</span></button>
       <div id="requestArea" class="hidden">
         <div class="share-link"><input id="shareUrl" readonly aria-label="Camera connection link"><button class="secondary" id="copyLink">Copy link</button></div>
@@ -39,6 +39,10 @@ app.innerHTML = `
         </div>
         <button class="danger hidden" id="endViewer">End connection</button>
       </div>
+      <section class="saved-links" aria-labelledby="savedLinksTitle">
+        <div class="saved-links-heading"><div><h3 id="savedLinksTitle">Saved camera links</h3><p class="small-note">Reopen a saved link whenever you need this camera connection again.</p></div></div>
+        <div id="savedLinks" class="saved-links-list"><p class="saved-empty">No saved links yet.</p></div>
+      </section>
       <div class="privacy"><b>⌁ How it works</b><span>This device creates the invite. The camera device must open it, grant camera permission, and press Start broadcasting.</span></div>
     </section>
     <section class="view" id="camera">
@@ -61,7 +65,104 @@ app.innerHTML = `
 </div>`;
 
 const $ = id => document.getElementById(id);
+const SAVED_LINKS_KEY = 'camlink.savedCameraLinks.v1';
+let savedConnections = loadSavedConnections();
+renderSavedConnections();
 if (incomingRoom && incomingToken && incomingProof) selectTab('camera');
+
+function loadSavedConnections() {
+  try {
+    const items = JSON.parse(localStorage.getItem(SAVED_LINKS_KEY) || '[]');
+    return Array.isArray(items) ? items.filter(item => item && item.id && item.roomId && item.roomKey && item.proof && item.inviteUrl) : [];
+  } catch { return []; }
+}
+function persistSavedConnections() {
+  try { localStorage.setItem(SAVED_LINKS_KEY, JSON.stringify(savedConnections)); return true; }
+  catch { notify('Could not save this link in this browser. Check available browser storage.', true); return false; }
+}
+function renderSavedConnections() {
+  const list = $('savedLinks');
+  if (!list) return;
+  list.replaceChildren();
+  if (!savedConnections.length) {
+    const empty = document.createElement('p');
+    empty.className = 'saved-empty';
+    empty.textContent = 'No saved links yet.';
+    list.append(empty);
+    return;
+  }
+  savedConnections.slice().sort((a,b) => b.createdAt - a.createdAt).forEach(item => {
+    const card = document.createElement('article');
+    card.className = 'saved-link-card';
+    const details = document.createElement('div');
+    details.className = 'saved-link-details';
+    const name = document.createElement('b');
+    name.textContent = item.name || 'Camera connection';
+    const date = document.createElement('small');
+    date.textContent = new Date(item.createdAt).toLocaleString();
+    details.append(name,date);
+    const actions = document.createElement('div');
+    actions.className = 'saved-link-actions';
+    const reconnect = document.createElement('button');
+    reconnect.className = 'primary small';
+    reconnect.type = 'button';
+    reconnect.textContent = 'Reconnect';
+    reconnect.addEventListener('click', () => reopenSavedConnection(item.id));
+    const invite = document.createElement('button');
+    invite.className = 'secondary small';
+    invite.type = 'button';
+    invite.textContent = 'Copy camera invite';
+    invite.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(item.inviteUrl); notify('Camera invitation copied. Open it on the camera device.'); }
+      catch { notify('Clipboard access is unavailable. Reconnect to display the invitation link.', true); }
+    });
+    const remove = document.createElement('button');
+    remove.className = 'danger small';
+    remove.type = 'button';
+    remove.textContent = 'Delete';
+    remove.addEventListener('click', () => {
+      savedConnections = savedConnections.filter(entry => entry.id !== item.id);
+      persistSavedConnections();
+      renderSavedConnections();
+    });
+    actions.append(reconnect,invite,remove);
+    card.append(details,actions);
+    list.append(card);
+  });
+}
+function buildInviteUrl(item) {
+  const link = new URL('/invite.html', location.origin);
+  link.searchParams.set('room', item.roomId);
+  link.searchParams.set('key', item.roomKey);
+  link.searchParams.set('proof', item.proof);
+  link.searchParams.set('camera', item.camera || 'user');
+  return link.toString();
+}
+async function reopenSavedConnection(id) {
+  const item = savedConnections.find(entry => entry.id === id);
+  if (!item) return;
+  try {
+    $('createRoom').disabled = true;
+    if (channel) await disconnectChannel();
+    closePeer();
+    ended = false;
+    roomId = item.roomId; roomKey = item.roomKey; roomProof = item.proof;
+    peerId = 'viewer-' + secret(8);
+    await connectRoom(roomId, roomKey, 'viewer');
+    await send('viewer-ready');
+    $('shareUrl').value = item.inviteUrl;
+    $('requestArea').classList.remove('hidden');
+    $('createRoom').classList.add('hidden');
+    status('viewer', 'Waiting for the camera device to reconnect…');
+    const canvas = document.createElement('canvas');
+    await QRCode.toCanvas(canvas, item.inviteUrl, { width: 148, margin: 1, color: { dark: '#102039', light: '#ffffff' } });
+    $('qrCode').replaceChildren(canvas);
+    selectTab('request');
+    notify('Saved link reopened. The camera device can reconnect using the same invitation.');
+  } catch (error) {
+    notify('Could not reopen this saved link: ' + error.message, true);
+  } finally { $('createRoom').disabled = false; }
+}
 document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => selectTab(button.dataset.tab)));
 function selectTab(tab) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -220,8 +321,16 @@ async function receive(message) {
   }
   if (role === 'camera' && event === 'viewer-ready') {
     remoteId = senderId;
-    $('startBroadcast').disabled = false;
-    status('camera', 'Connected to viewer. Start broadcasting when ready.', true);
+    if (localStream?.getTracks().some(track => track.readyState === 'live')) {
+      await makePeer(senderId);
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      await send('offer', { targetId: senderId, description: peer.localDescription });
+      status('camera', 'Reconnected to viewer. Broadcasting live.', true);
+    } else {
+      $('startBroadcast').disabled = false;
+      status('camera', 'Connected to viewer. Start broadcasting when ready.', true);
+    }
   }
   if (role === 'camera' && event === 'quality') {
     await applyOutgoingQuality(data.quality);
@@ -309,6 +418,16 @@ $('createRoom').onclick = async () => {
     await send('viewer-ready');
     const link = new URL('/invite.html', location.origin); link.searchParams.set('room', roomId); link.searchParams.set('key', roomKey); link.searchParams.set('proof', roomProof); link.searchParams.set('camera', $('requestedCamera').value === 'environment' ? 'environment' : 'user');
     $('shareUrl').value = link.toString();
+    const savedItem = {
+      id: secret(12),
+      name: $('linkName').value.trim() || 'Camera connection',
+      createdAt: Date.now(),
+      roomId, roomKey, proof: roomProof,
+      camera: $('requestedCamera').value === 'environment' ? 'environment' : 'user',
+      inviteUrl: link.toString()
+    };
+    savedConnections.push(savedItem);
+    if (persistSavedConnections()) renderSavedConnections();
     $('requestArea').classList.remove('hidden'); $('createRoom').classList.add('hidden');
     status('viewer', 'Waiting for the camera device to connect…');
     const canvas = document.createElement('canvas');
