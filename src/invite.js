@@ -8,7 +8,6 @@ const roomProof = params.get('proof');
 const requestedCamera = params.get('camera') === 'environment' ? 'environment' : 'user';
 const accept = $('accept');
 const status = $('status');
-const stopButton = $('stop');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 
 async function loadIceServers() {
@@ -442,7 +441,6 @@ async function stopBroadcast(notifyViewer = true) {
     channel = null;
     try { await supabase.removeChannel(old); } catch {}
   }
-  stopButton.hidden = true;
   accept.hidden = true;
   accept.disabled = true;
 }
@@ -465,7 +463,6 @@ async function acceptInvitation() {
   currentFacing = stream.getVideoTracks()[0]?.getSettings().facingMode || requestedCamera;
   stream.getTracks().forEach(addTrackWatchers);
   accept.hidden = true;
-  stopButton.hidden = false;
   $('invite-title').hidden = true;
   $('invite-intro').hidden = true;
   const foot = $('invite-foot');
@@ -514,7 +511,6 @@ async function handleAcceptClick(event) {
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
     accept.hidden = true;
     accept.disabled = true;
-    stopButton.hidden = true;
     $('invite-title').hidden = false;
     $('invite-intro').hidden = false;
     const foot = $('invite-foot');
@@ -529,10 +525,6 @@ async function handleAcceptClick(event) {
   }
 }
 accept.addEventListener('click', handleAcceptClick);
-stopButton.addEventListener('click', () => {
-  showStatus = true;
-  stopBroadcast(true).then(() => say('Broadcast stopped. Your camera and microphone are off.'));
-});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     requestWakeLock();
