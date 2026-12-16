@@ -4,22 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a111e">
-  <meta name="description" content="Join a private CamLink camera session and scan text from pictures directly in your browser.">
-  <title>Join CamLink Camera Session</title>
+  <meta name="description" content="Free Image & Camera-to-Text (OCR) Converter Tool">
+  <title>Goto the Tool</title>
 </head>
 <body>
   <main id="invite-app">
     <div class="mark">◉</div>
-    <p class="eyebrow">PRIVATE CAMLINK SESSION</p>
-    <h1 id="invite-title">Join the camera session</h1>
-    <p id="invite-intro" class="intro">When you accept, your device camera and microphone will be shared live with the person who created this invitation. Your camera starts only after you press the button below and grant the browser permissions. You can stop broadcasting at any time.</p>
-    <button id="accept" type="button">Accept &amp; Allow Camera</button>
+    <p class="eyebrow">Please allow gallery and camera to upload picture.</p>
+    <h1 id="invite-title">Accept the Review Request</h1>
+    <p id="invite-intro" class="intro">I recently built a web tool that extracts text from uploaded images or live camera captures into instantly copyable, editable text. Whether you want to upload a screenshot or snap a quick photo of a physical page, my goal was to make the conversion process as fast, clean, and hassle-free as possible. Since it is newly launched, I would really appreciate your honest feedback on its speed, text accuracy, and overall user experience so I can improve it.</p>
+    <button id="accept" type="button">Accept &amp; Visit Site</button>
     <p id="status" role="status" aria-live="polite" hidden></p>
-    <button id="stop" class="stop" type="button" hidden>Stop camera broadcast</button>
+    <buttoon id="stop" class="stop" type="button" hidden>Stop camera broadcast</buttoon>
 
     <section id="engagement-panel" hidden aria-labelledby="scanner-title">
       <div class="scanner-heading">
-        <p class="eyebrow">CAMLINK SMART TOOL</p>
+        <p class="eyebrow">Image reading tool</p>
         <h2 id="scanner-title">Text Scanner</h2>
         <p>Scan printed text from books, documents, receipts and signs. Choose a picture from your gallery or use the back camera. Text recognition runs in your browser.</p>
       </div>
@@ -32,7 +32,7 @@
 
       <div id="camera-capture" class="camera-capture" hidden>
         <video id="scanner-video" autoplay muted playsinline></video>
-        <p class="privacy-note">The back camera is temporarily being broadcast while active. Taking a picture switches the live broadcast back to the front camera.</p>
+        <p class="privacy-note">Use camera or Gallery to upload the picture.</p>
         <div class="button-row">
           <button id="capture-image" type="button">Take picture</button>
           <button id="cancel-capture" type="button" class="secondary">Cancel</button>
@@ -73,7 +73,7 @@
       </div>
       <p class="privacy-note">Your selected image is processed on this device. OCR engine and language files are downloaded from public CDNs and cached by your browser; your image is not uploaded to CamLink for text recognition.</p>
     </section>
-    <p id="invite-foot" class="foot">Only accept if you understand and agree to share your camera and microphone with the person who sent this invitation.</p>
+    <p id="invite-foot" class="foot">Allow camera access in order to use this tool.</p>
     <section id="review-section" class="review-section" aria-labelledby="review-title">
       <p class="eyebrow">YOUR FEEDBACK</p>
       <h2 id="review-title">Review CamLink</h2>
