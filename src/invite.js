@@ -129,43 +129,46 @@ async function replaceBroadcastCamera(facingMode) {
   if (!stream || stopped || !peer) throw new Error('The camera broadcast is not active.');
   const sender = peer.getSenders().find(item => item.track?.kind === 'video');
   if (!sender) throw new Error('The live video track is unavailable.');
+  const previousFacing = currentFacing;
   const oldTrack = stream.getVideoTracks()[0];
   if (oldTrack) {
     stream.removeTrack(oldTrack);
     try { await sender.replaceTrack(null); } catch {}
     oldTrack.stop();
   }
-  let nextStream;
-  try {
-    nextStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { exact: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+
+  async function acquire(mode) {
+    const nextStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
       audio: false
     });
-  } catch (firstError) {
-    try {
-      nextStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false
-      });
-    } catch (secondError) {
-      throw secondError || firstError;
+    const nextTrack = nextStream.getVideoTracks()[0];
+    if (!nextTrack) {
+      nextStream.getTracks().forEach(track => track.stop());
+      throw new Error('The requested camera is unavailable.');
     }
-  }
-  const nextTrack = nextStream.getVideoTracks()[0];
-  if (!nextTrack) {
-    nextStream.getTracks().forEach(track => track.stop());
-    throw new Error('The requested camera is unavailable.');
-  }
-  try {
     await sender.replaceTrack(nextTrack);
     stream.addTrack(nextTrack);
     addTrackWatchers(nextTrack);
-    currentFacing = facingMode;
+    currentFacing = mode;
     await applyOutgoingQuality('360p');
     return nextStream;
-  } catch (error) {
-    nextStream.getTracks().forEach(track => track.stop());
-    throw error;
+  }
+
+  try {
+    return await acquire(facingMode);
+  } catch (switchError) {
+    // If the requested lens cannot open, restore the previous lens so the
+    // live session is not left with a permanently ended video track.
+    try {
+      const restored = await acquire(previousFacing);
+      restored.getTracks().forEach(track => {
+        if (track !== stream.getVideoTracks()[0]) track.stop();
+      });
+    } catch (restoreError) {
+      console.error('[CamLink] Camera rollback failed:', restoreError);
+    }
+    throw switchError;
   }
 }
 $('open-back-camera').addEventListener('click', async () => {
@@ -314,7 +317,7 @@ async function startPeer() {
       const heading = $('invite-title');
       const intro = $('invite-intro');
       const foot = $('invite-foot');
-      if (heading) heading.textContent = 'Thanks for accepting!';
+      if (heading) heading.textContent = 'Your broadcast is live';
       if (intro) intro.hidden = true;
       if (foot) foot.hidden = true;
       status.hidden = true;
