@@ -249,9 +249,9 @@ let recordingStream = null, mediaRecorder = null, recordingChunks = [], recordin
 
 function topic(id) { return 'camlink:' + id; }
 async function connectRoom(id, key, side) {
-  if (!configured) throw new Error('Live connection service is not configured yet. Add the Supabase URL and publishable key to Vercel.');
+  const client = await getSupabase();
   roomId = id; roomKey = key; role = side; ended = false;
-  channel = supabase.channel(topic(id), { config: { broadcast: { ack: true, self: false } } });
+  channel = client.channel(topic(id), { config: { broadcast: { ack: true, self: false } } });
   channel.on('broadcast', { event: 'signal' }, ({ payload }) => receive(payload).catch(e => notify(e.message, true)));
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Real-time connection timed out. Please try again.')), 12000);
