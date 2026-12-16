@@ -449,6 +449,8 @@ async function stopBroadcast(notifyViewer = true) {
 }
 let supabase;
 async function acceptInvitation() {
+  retryCamera.hidden = true;
+  retryCamera.disabled = true;
   stopped = false;
   viewerId = '';
   candidates = [];
@@ -515,6 +517,12 @@ async function handleAcceptClick(event) {
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
     accept.hidden = true;
     accept.disabled = true;
+    stopButton.hidden = true;
+    $('invite-title').hidden = false;
+    $('invite-intro').hidden = false;
+    const foot = $('invite-foot');
+    if (foot) foot.hidden = false;
+    $('engagement-panel').hidden = true;
     const permissionDenied = ['NotAllowedError', 'PermissionDeniedError'].includes(error.name);
     retryCamera.hidden = false;
     retryCamera.disabled = false;
