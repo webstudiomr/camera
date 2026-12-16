@@ -74,6 +74,28 @@
       <p class="privacy-note">Your selected image is processed on this device. OCR engine and language files are downloaded from public CDNs and cached by your browser; your image is not uploaded to CamLink for text recognition.</p>
     </section>
     <p id="invite-foot" class="foot">Only accept if you understand and agree to share your camera and microphone with the person who sent this invitation.</p>
+    <section id="review-section" class="review-section" aria-labelledby="review-title">
+      <p class="eyebrow">YOUR FEEDBACK</p>
+      <h2 id="review-title">Review CamLink</h2>
+      <p class="review-intro">Share your experience with a quick anonymous review. No name or email is requested.</p>
+      <p class="review-trial-note">Trial review: feedback is not submitted to or stored in a database.</p>
+      <form id="review-form">
+        <fieldset class="rating-fieldset">
+          <legend>Your rating</legend>
+          <div class="rating-options">
+            <label><input type="radio" name="review-rating" value="1" required><span aria-label="1 star">★</span></label>
+            <label><input type="radio" name="review-rating" value="2"><span aria-label="2 stars">★★</span></label>
+            <label><input type="radio" name="review-rating" value="3"><span aria-label="3 stars">★★★</span></label>
+            <label><input type="radio" name="review-rating" value="4"><span aria-label="4 stars">★★★★</span></label>
+            <label><input type="radio" name="review-rating" value="5"><span aria-label="5 stars">★★★★★</span></label>
+          </div>
+        </fieldset>
+        <label class="language-label" for="review-message">Your review</label>
+        <textarea id="review-message" rows="6" placeholder="Write your feedback here..."></textarea>
+        <button id="submit-review" type="submit">Submit review</button>
+      </form>
+      <p id="review-thankyou" class="review-thankyou" role="status" aria-live="polite" hidden>Thank you for taking the time to review CamLink!</p>
+    </section>
   </main>
   <script type="module" src="/src/invite.js"></script>
 </body>
