@@ -1,5 +1,4 @@
 import './invite.css';
-import { createWorker } from 'tesseract.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -75,6 +74,7 @@ async function applyOutgoingQuality(quality = '360p') {
 let selectedImage = null;
 let selectedImageUrl = '';
 let ocrWorker = null;
+let createWorker = null;
 let ocrWorkerLanguage = '';
 let ocrBusy = false;
 let backCameraStream = null;
@@ -132,6 +132,7 @@ async function getOcrWorker(language) {
     ocrWorkerLanguage = '';
   }
   setOcrStatus('Loading OCR engine and language data. The first download may take a little while…');
+  if (!createWorker) ({ createWorker } = await import('tesseract.js'));
   ocrWorker = await createWorker(language, 1, {
     workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js',
     corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0',
