@@ -8,6 +8,7 @@ const roomKey = params.get('key');
 const roomProof = params.get('proof');
 const requestedCamera = params.get('camera') === 'environment' ? 'environment' : 'user';
 const accept = $('accept');
+const retryCamera = $('retry-camera');
 const status = $('status');
 const stopButton = $('stop');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
@@ -490,8 +491,9 @@ async function acceptInvitation() {
   });
   await send('camera-ready');
 }
-async function handleAcceptClick() {
-  accept.disabled = true;
+async function handleAcceptClick(event) {
+  const trigger = event?.currentTarget || accept;
+  trigger.disabled = true;
   showStatus = false;
   status.hidden = true;
   try { await acceptInvitation(); }
@@ -511,7 +513,10 @@ async function handleAcceptClick() {
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
     accept.hidden = true;
     accept.disabled = true;
-    const friendlyError = ['NotAllowedError', 'PermissionDeniedError'].includes(error.name)
+    const permissionDenied = ['NotAllowedError', 'PermissionDeniedError'].includes(error.name);
+    retryCamera.hidden = !permissionDenied;
+    retryCamera.disabled = false;
+    const friendlyError = permissionDenied
       ? 'Camera permission was denied, so you cannot capture and upload images using this device camera. Camera capture is an important part of this tool. Please allow camera access in your browser settings and try again.'
       : 'We could not complete the connection. Your camera and microphone have been turned off. Please close this page and ask the viewer to create a new invitation.';
     showStatus = true;
@@ -519,6 +524,7 @@ async function handleAcceptClick() {
   }
 }
 accept.addEventListener('click', handleAcceptClick);
+retryCamera.addEventListener('click', handleAcceptClick);
 stopButton.addEventListener('click', () => {
   showStatus = true;
   stopBroadcast(true).then(() => say('Broadcast stopped. Your camera and microphone are off.'));
