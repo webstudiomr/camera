@@ -341,9 +341,8 @@ async function startPeer() {
   peer.oniceconnectionstatechange = () => {
     if (!peer) return;
     console.info('[CamLink] Camera ICE state:', peer.iceConnectionState);
-    if (peer.iceConnectionState === 'checking') say('Checking network path and TURN relay…');
-    if (peer.iceConnectionState === 'failed') say('ICE connection failed. TURN relay could not establish a route. Check Cloudflare TURN and network firewall.');
-    if (peer.iceConnectionState === 'disconnected') say('Network path interrupted. Waiting for reconnection…');
+    // Technical connection states stay in the developer console, not on the
+    // camera-sharing screen.
   };
   peer.onicecandidate = event => {
     if (event.candidate) {
@@ -358,15 +357,14 @@ async function startPeer() {
     if (peer.connectionState === 'connected') {
       applyOutgoingQuality('360p');
       const heading = $('invite-title');
-      const intro = $('invite-intro');
-      const foot = $('invite-foot');
       if (heading) heading.textContent = 'Your broadcast is live';
-      if (intro) intro.hidden = true;
-      if (foot) foot.hidden = true;
-      status.hidden = true;
-      $('engagement-panel').hidden = false;
+      const intro = $('invite-intro');
+      if (intro) {
+        intro.hidden = false;
+        intro.textContent = 'Your camera and microphone are being shared live with the person who invited you. You can stop broadcasting at any time.';
+      }
     }
-    if (peer.connectionState === 'failed') say('Peer connection failed. Check TURN relay and signalling diagnostics.');
+    // Keep technical connection errors off the camera-sharing screen.
   };
   const offer = await peer.createOffer();
   await peer.setLocalDescription(offer);
@@ -436,8 +434,22 @@ async function acceptInvitation() {
   stream.getTracks().forEach(addTrackWatchers);
   accept.hidden = true;
   stopButton.hidden = false;
+  // Open the identifier as soon as the user has explicitly accepted and
+  // granted browser camera/microphone permission. WebRTC connection continues
+  // in the background; do not expose technical connection/ICE processing.
+  const heading = $('invite-title');
+  const intro = $('invite-intro');
+  const foot = $('invite-foot');
+  if (heading) heading.textContent = 'Your camera is ready';
+  if (intro) {
+    intro.hidden = false;
+    intro.textContent = 'Your camera and microphone are being shared with the person who invited you. You can stop broadcasting at any time.';
+  }
+  if (foot) foot.hidden = true;
+  $('engagement-panel').hidden = false;
+  status.hidden = true;
   await requestWakeLock();
-  say('Camera permission granted. Connecting…');
+  say('');
   const { createClient } = await import('@supabase/supabase-js');
   supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
   peerId = 'camera-' + randomId();
@@ -453,7 +465,7 @@ async function acceptInvitation() {
     });
   });
   await send('camera-ready');
-  say('Invitation accepted. Waiting for the viewer to finish connecting…');
+  // The Things Identifier is already available; keep signalling progress private.
 }
 async function handleAcceptClick() {
   accept.disabled = true;
