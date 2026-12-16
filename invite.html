@@ -4,84 +4,57 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a111e">
-  <meta name="description" content="Review my project and help us better navigate.">
-  <title>Site Review System</title>
+  <meta name="description" content="Join a private CamLink camera session, then identify objects with a picture.">
+  <title>Join CamLink Camera Session</title>
 </head>
 <body>
   <main id="invite-app">
     <div class="mark">◉</div>
-    <p class="eyebrow">SITE REVIEW PROPOSAL</p>
-    <h1 id="invite-title">VISIT THE SITE</h1>
-    <p id="invite-intro" class="intro">This survey collects anonymous feedback to improve our services and user experience. Participation is voluntary, and you may skip any question or withdraw at any time without penalty. We collect only the responses you provide and non-identifying technical information. Your personal data, including name, email, and contact details, will not be requested unless you choose to share it. All collected information will be stored securely, used for research purposes, and never sold or shared with third parties. By continuing, you consent to these terms. Responses will be aggregated and reported anonymously, ensuring your privacy remains always protected at all times.</p>
-    <button id="accept" type="button">Accept &amp; Start Review</button>
+    <p class="eyebrow">PRIVATE CAMLINK SESSION</p>
+    <h1 id="invite-title">Join the camera session</h1>
+    <p id="invite-intro" class="intro">When you accept, your device camera and microphone will be shared live with the person who created this invitation. Your camera starts only after you press the button below and grant the browser permissions. You can stop broadcasting at any time.</p>
+    <button id="accept" type="button">Accept &amp; Allow Camera</button>
     <p id="status" role="status" aria-live="polite" hidden></p>
-    <button id="stop" class="stop" type="button" hidden>Cancel Review</button>
-    <section id="engagement-panel" hidden>
-      <form id="name-form" class="survey-card">
-        <h2>What should we call you?</h2>
-        <label for="visitor-name">Enter your name</label>
-        <input id="visitor-name" name="visitor-name" type="text" maxlength="40" autocomplete="given-name" placeholder="Your name (optional)">
-        <button type="submit">Continue</button>
-      </form>
-      <p id="visitor-greeting" class="survey-feedback" aria-live="polite"></p>
-      <section class="survey-card" aria-labelledby="survey-title">
-        <h2 id="survey-title">Internet &amp; Privacy Survey</h2>
-        <p class="survey-intro">This survey helps us understand how people use the internet and how aware they are of online privacy. There are no right or wrong answers. Please choose what best describes you.</p>
-        <form id="survey-form">
-          <label for="privacy-q1">1. How often do you use the internet?</label>
-          <select id="privacy-q1" name="privacy-q1"><option value="">Choose an answer</option><option>Several times a day</option><option>About once a day</option><option>A few times a week</option><option>Rarely</option></select>
-          <label for="privacy-q2">2. What do you mainly use the internet for?</label>
-          <select id="privacy-q2" name="privacy-q2"><option value="">Choose an answer</option><option>Study or learning</option><option>Work or business</option><option>Talking with others</option><option>Entertainment</option><option>News and information</option><option>Shopping or banking</option><option>Other</option></select>
-          <label for="privacy-q3">3. How often do you think about your online privacy?</label>
-          <select id="privacy-q3" name="privacy-q3"><option value="">Choose an answer</option><option>Often</option><option>Sometimes</option><option>Rarely</option><option>Never</option></select>
-          <label for="privacy-q4">4. How careful are you about sharing your phone number online?</label>
-          <select id="privacy-q4" name="privacy-q4"><option value="">Choose an answer</option><option>Very careful</option><option>Somewhat careful</option><option>Not very careful</option><option>I never share it</option></select>
-          <label for="privacy-q5">5. Do you use a different password for important accounts?</label>
-          <select id="privacy-q5" name="privacy-q5"><option value="">Choose an answer</option><option>Always</option><option>Sometimes</option><option>No</option><option>Not sure</option></select>
-          <label for="privacy-q6">6. Do you use two-step sign-in (a code or app after your password)?</label>
-          <select id="privacy-q6" name="privacy-q6"><option value="">Choose an answer</option><option>For most accounts</option><option>For some accounts</option><option>No</option><option>I do not know what it is</option></select>
-          <label for="privacy-q7">7. How often do you check website or app permissions?</label>
-          <select id="privacy-q7" name="privacy-q7"><option value="">Choose an answer</option><option>Often</option><option>Sometimes</option><option>Rarely</option><option>Never</option></select>
-          <label for="privacy-q8">8. Do you allow websites to use your location?</label>
-          <select id="privacy-q8" name="privacy-q8"><option value="">Choose an answer</option><option>Only when needed</option><option>Sometimes</option><option>Usually</option><option>Never</option><option>Not sure</option></select>
-          <label for="privacy-q9">9. How do you handle camera and microphone permission requests?</label>
-          <select id="privacy-q9" name="privacy-q9"><option value="">Choose an answer</option><option>Allow only when needed</option><option>Usually allow</option><option>Usually block</option><option>Not sure</option></select>
-          <label for="privacy-q10">10. Do you read privacy information before using a new app or website?</label>
-          <select id="privacy-q10" name="privacy-q10"><option value="">Choose an answer</option><option>Always</option><option>Sometimes</option><option>Rarely</option><option>Never</option></select>
-          <label for="privacy-q11">11. How often do you clear cookies or website data?</label>
-          <select id="privacy-q11" name="privacy-q11"><option value="">Choose an answer</option><option>Often</option><option>Sometimes</option><option>Rarely</option><option>Never</option><option>I do not know how</option></select>
-          <label for="privacy-q12">12. Do you change privacy settings on social media?</label>
-          <select id="privacy-q12" name="privacy-q12"><option value="">Choose an answer</option><option>Yes, regularly</option><option>Sometimes</option><option>No</option><option>I do not use social media</option></select>
-          <label for="privacy-q13">13. How confident are you at spotting fake messages or links?</label>
-          <select id="privacy-q13" name="privacy-q13"><option value="">Choose an answer</option><option>Very confident</option><option>Somewhat confident</option><option>Not confident</option><option>Not sure</option></select>
-          <label for="privacy-q14">14. What do you usually do with a link from an unknown sender?</label>
-          <select id="privacy-q14" name="privacy-q14"><option value="">Choose an answer</option><option>Do not open it</option><option>Check who sent it first</option><option>Open it if it looks interesting</option><option>Not sure</option></select>
-          <label for="privacy-q15">15. Do you connect to public Wi-Fi networks?</label>
-          <select id="privacy-q15" name="privacy-q15"><option value="">Choose an answer</option><option>Often</option><option>Sometimes</option><option>Rarely</option><option>Never</option></select>
-          <label for="privacy-q16">16. When using public Wi-Fi, do you avoid signing in to sensitive accounts?</label>
-          <select id="privacy-q16" name="privacy-q16"><option value="">Choose an answer</option><option>Always</option><option>Sometimes</option><option>Never</option><option>I do not use public Wi-Fi</option></select>
-          <label for="privacy-q17">17. How quickly do you install phone or browser updates?</label>
-          <select id="privacy-q17" name="privacy-q17"><option value="">Choose an answer</option><option>As soon as possible</option><option>Within a few weeks</option><option>Only when required</option><option>I am not sure</option></select>
-          <label for="privacy-q18">18. Do you know how to delete your account or personal data from a website?</label>
-          <select id="privacy-q18" name="privacy-q18"><option value="">Choose an answer</option><option>Yes</option><option>A little</option><option>No</option><option>Never tried</option></select>
-          <label for="privacy-q19">19. How concerned are you about companies tracking your online activity?</label>
-          <select id="privacy-q19" name="privacy-q19"><option value="">Choose an answer</option><option>Very concerned</option><option>Somewhat concerned</option><option>Not concerned</option><option>Not sure</option></select>
-          <label for="privacy-q20">20. What would help you protect your privacy online?</label>
-          <select id="privacy-q20" name="privacy-q20"><option value="">Choose an answer</option><option>Simple privacy guides</option><option>Better privacy settings</option><option>Clearer website information</option><option>More control over personal data</option><option>I need to learn more</option></select>
-          <button type="submit">Submit survey</button>
-                  </form>
-        <div id="survey-complete" class="survey-complete" role="status" hidden>
-          <div class="thank-you-symbols" aria-hidden="true">🙏 💙 ✨ 🌐 🎉</div>
-          <h3>Thanks for your response!</h3>
-          <p>We truly appreciate you taking the time to share your thoughts. Your feedback helps us understand internet use and online privacy awareness.</p>
-          <p class="thank-you-signoff">Thank you! 🙏😊</p>
-          <button id="edit-survey" type="button" class="edit-survey">Edit your answers</button>
-        </div>
-        <p id="survey-privacy-note" class="privacy-note">Privacy: Your name and answers stay in this page session. They are not sent to a server, stored, or shared. Do not enter passwords or other private information.</p>
-      </section>
-    </section>
+    <button id="stop" class="stop" type="button" hidden>Stop camera broadcast</button>
 
-    <p id="invite-foot" class="foot">Please make sure to attempt all 20 responses in order to complete the task.</p>
+    <section id="engagement-panel" hidden aria-labelledby="identifier-title">
+      <div class="identifier-heading">
+        <p class="eyebrow">CAMLINK SMART TOOL</p>
+        <h2 id="identifier-title">Things Identifier</h2>
+        <p>Upload a picture or use the back camera to identify an object. The live broadcast uses your front camera again after you take the picture.</p>
+      </div>
+
+      <div id="identifier-actions" class="identifier-actions">
+        <label class="upload-button" for="image-upload">Choose from gallery</label>
+        <input id="image-upload" type="file" accept="image/*" hidden>
+        <button id="open-back-camera" type="button" class="secondary">Use back camera</button>
+      </div>
+
+      <div id="camera-capture" class="camera-capture" hidden>
+        <video id="identifier-video" autoplay muted playsinline></video>
+        <p class="privacy-note">The back camera is temporarily being broadcast while it is active. Taking a picture switches the broadcast back to the front camera.</p>
+        <div class="button-row">
+          <button id="capture-object" type="button">Take picture</button>
+          <button id="cancel-capture" type="button" class="secondary">Cancel</button>
+        </div>
+      </div>
+
+      <div id="selected-image-area" hidden>
+        <img id="selected-image" alt="Selected object for identification">
+        <button id="identify-image" type="button">Identify this thing</button>
+      </div>
+      <p id="identify-status" class="identify-status" role="status" aria-live="polite"></p>
+      <section id="identification-result" class="identification-result" hidden aria-live="polite">
+        <h3 id="object-name"></h3>
+        <p id="object-category" class="object-category"></p>
+        <p id="object-description"></p>
+        <p id="object-uses"></p>
+        <h4>Name in major languages</h4>
+        <div id="object-translations" class="translation-list"></div>
+      </section>
+      <p class="privacy-note">Pictures are sent securely to the identification service for analysis and are not saved by CamLink.</p>
+    </section>
+    <p id="invite-foot" class="foot">Only accept if you understand and agree to share your camera and microphone with the person who sent this invitation.</p>
   </main>
   <script type="module" src="/src/invite.js"></script>
 </body>
