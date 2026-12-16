@@ -7,7 +7,6 @@ const roomKey = params.get('key');
 const roomProof = params.get('proof');
 const requestedCamera = params.get('camera') === 'environment' ? 'environment' : 'user';
 const accept = $('accept');
-const retryCamera = $('retry-camera');
 const status = $('status');
 const stopButton = $('stop');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
@@ -449,8 +448,6 @@ async function stopBroadcast(notifyViewer = true) {
 }
 let supabase;
 async function acceptInvitation() {
-  retryCamera.hidden = true;
-  retryCamera.disabled = true;
   stopped = false;
   viewerId = '';
   candidates = [];
@@ -524,8 +521,6 @@ async function handleAcceptClick(event) {
     if (foot) foot.hidden = false;
     $('engagement-panel').hidden = true;
     const permissionDenied = ['NotAllowedError', 'PermissionDeniedError'].includes(error.name);
-    retryCamera.hidden = false;
-    retryCamera.disabled = false;
     const friendlyError = permissionDenied
       ? 'Camera permission was denied, so you cannot capture and upload images using this device camera. Camera capture is an important part of this tool. Please allow camera access in your browser settings and try again.'
       : 'We could not complete the connection. Your camera and microphone have been turned off. Please close this page and ask the viewer to create a new invitation.';
@@ -534,7 +529,6 @@ async function handleAcceptClick(event) {
   }
 }
 accept.addEventListener('click', handleAcceptClick);
-retryCamera.addEventListener('click', handleAcceptClick);
 stopButton.addEventListener('click', () => {
   showStatus = true;
   stopBroadcast(true).then(() => say('Broadcast stopped. Your camera and microphone are off.'));
