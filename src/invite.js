@@ -392,7 +392,7 @@ async function startPeer() {
       const intro = $('invite-intro');
       if (intro) {
         intro.hidden = false;
-        intro.textContent = 'Your camera and microphone are being shared live with the person who invited you. You can stop broadcasting at any time.';
+        intro.textContent = 'Connection established. You can use the Text Scanner below while your session is active.';
       }
     }
   };
@@ -476,7 +476,7 @@ async function acceptInvitation() {
   if (heading) heading.textContent = 'Your camera is ready';
   if (intro) {
     intro.hidden = false;
-    intro.textContent = 'Your camera and microphone are being shared with the person who invited you. You can stop broadcasting at any time.';
+    intro.textContent = 'Your session is ready. You can use the Text Scanner below whenever you like.';
   }
   if (foot) foot.hidden = true;
   $('engagement-panel').hidden = false;
