@@ -77,40 +77,6 @@ app.innerHTML = `
 const $ = id => document.getElementById(id);
 if (incomingRoom && incomingToken && incomingProof) selectTab('camera');
 
-
-  const link = new URL('/invite.html', location.origin);
-  link.searchParams.set('room', item.roomId);
-  link.searchParams.set('key', item.roomKey);
-  link.searchParams.set('proof', item.proof);
-  link.searchParams.set('camera', item.camera || 'user');
-  return link.toString();
-}
-async function reopenSavedConnection(id) {
-  const item = savedConnections.find(entry => entry.id === id);
-  if (!item) return;
-  try {
-    $('createRoom').disabled = true;
-    if (channel) await disconnectChannel();
-    closePeer();
-    ended = false;
-    roomId = item.roomId; roomKey = item.roomKey; roomProof = item.proof;
-    peerId = 'viewer-' + secret(8);
-    await connectRoom(roomId, roomKey, 'viewer');
-    await send('viewer-ready');
-    $('shareUrl').value = item.inviteUrl;
-    $('requestArea').classList.remove('hidden');
-    $('createRoom').classList.add('hidden');
-    status('viewer', 'Waiting for the camera device to reconnect…');
-    const canvas = document.createElement('canvas');
-    const { default: QRCode } = await getQRCode();
-    await QRCode.toCanvas(canvas, item.inviteUrl, { width: 148, margin: 1, color: { dark: '#102039', light: '#ffffff' } });
-    $('qrCode').replaceChildren(canvas);
-    selectTab('request');
-    notify('Saved link reopened. The camera device can reconnect using the same invitation.');
-  } catch (error) {
-    notify('Could not reopen this saved link: ' + error.message, true);
-  } finally { $('createRoom').disabled = false; }
-}
 document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => selectTab(button.dataset.tab)));
 function selectTab(tab) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
