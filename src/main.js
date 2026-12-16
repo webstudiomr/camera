@@ -446,6 +446,7 @@ $('createRoom').onclick = async () => {
     $('requestArea').classList.remove('hidden'); $('createRoom').classList.add('hidden');
     status('viewer', 'Waiting for the camera device to connect…');
     const canvas = document.createElement('canvas');
+    const { default: QRCode } = await getQRCode();
     await QRCode.toCanvas(canvas, link.toString(), { width: 148, margin: 1, color: { dark: '#102039', light: '#ffffff' } });
     $('qrCode').replaceChildren(canvas);
   } catch (e) { $('createRoom').disabled = false; notify(e.message, true); }
