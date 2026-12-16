@@ -499,6 +499,7 @@ async function handleAcceptClick(event) {
   status.hidden = true;
   try { await acceptInvitation(); }
   catch (error) {
+    console.error('[CamLink] Invitation failed:', error);
     if (peer) { try { peer.close(); } catch {} peer = null; }
     if (channel) {
       const failedChannel = channel;
