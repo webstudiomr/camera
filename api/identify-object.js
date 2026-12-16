@@ -16,7 +16,7 @@ const LANGUAGES = [
 const recentRequests = new Map();
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 8;
-const MAX_IMAGE_CHARS = 5_500_000;
+const MAX_IMAGE_CHARS = 3_600_000; // Keep JSON requests below Vercel's 4.5 MB function body limit.
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
@@ -40,12 +40,17 @@ export default async function handler(req, res) {
   }
   recent.push(now);
   recentRequests.set(ip, recent);
+  if (recentRequests.size > 2000) {
+    for (const [key, timestamps] of recentRequests) {
+      if (!timestamps.length || now - timestamps[timestamps.length - 1] >= WINDOW_MS) recentRequests.delete(key);
+    }
+  }
 
   const body = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
   const imageData = typeof body.imageData === 'string' ? body.imageData : '';
   const mimeType = typeof body.mimeType === 'string' ? body.mimeType : '';
   if (!imageData || imageData.length > MAX_IMAGE_CHARS || !['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) {
-    return res.status(400).json({ error: 'Please send a valid JPG, PNG, or WebP image under 5 MB.' });
+    return res.status(400).json({ error: 'Please send a valid JPG, PNG, or WebP image under 3 MB.' });
   }
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(imageData)) {
     return res.status(400).json({ error: 'The image data is invalid.' });
