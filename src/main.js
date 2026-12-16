@@ -296,12 +296,36 @@ $('startRecording').onclick = () => {
     ];
     const mimeType = preferredTypes.find(type => MediaRecorder.isTypeSupported(type));
     if (!mimeType) throw new Error('MP4 recording is not supported by this browser. Please use a browser with MP4 MediaRecorder support.');
-    mediaRecorder = new MediaRecorder(recordingStream, { mimeType });
+    mediaRecorder = new MediaRecorder(recordingStream, {
+      mimeType,
+      videoBitsPerSecond: 2500000,
+      audioBitsPerSecond: 128000
+    });
     mediaRecorder.ondataavailable = event => { if (event.data?.size) recordingChunks.push(event.data); };
-    mediaRecorder.onerror = () => setRecordingStatus('Recording error. Please try again.');
+    mediaRecorder.onerror = () => {
+      setRecordingStatus('Recording error. Please try again.');
+      $('stopRecording').disabled = true;
+      $('startRecording').disabled = !recordingStream?.getTracks().some(track => track.readyState === 'live');
+    };
     mediaRecorder.onstop = () => {
-      if (!recordingChunks.length) { setRecordingStatus('No recording data was captured.'); return; }
-      const blob = new Blob(recordingChunks, { type: mediaRecorder.mimeType || 'video/mp4' });
+      if (!recordingChunks.length) {
+        setRecordingStatus('No recording data was captured.');
+        $('startRecording').disabled = !recordingStream?.getTracks().some(track => track.readyState === 'live');
+        return;
+      }
+      const actualMimeType = mediaRecorder.mimeType || mimeType;
+      if (!actualMimeType.toLowerCase().startsWith('video/mp4')) {
+        recordingChunks = [];
+        setRecordingStatus('This browser did not produce an MP4 recording. Please try a browser with MP4 recording support.');
+        $('startRecording').disabled = !recordingStream?.getTracks().some(track => track.readyState === 'live');
+        return;
+      }
+      const blob = new Blob(recordingChunks, { type: actualMimeType });
+      if (!blob.size) {
+        setRecordingStatus('No recording data was captured.');
+        $('startRecording').disabled = !recordingStream?.getTracks().some(track => track.readyState === 'live');
+        return;
+      }
       recordingUrl = URL.createObjectURL(blob);
       const download = $('downloadRecording');
       download.href = recordingUrl;
@@ -310,7 +334,7 @@ $('startRecording').onclick = () => {
       $('startRecording').disabled = !recordingStream?.getTracks().some(track => track.readyState === 'live');
       setRecordingStatus('Recording ready to download (' + (blob.size / 1048576).toFixed(1) + ' MB).');
     };
-    mediaRecorder.start(1000);
+    mediaRecorder.start();
     $('startRecording').disabled = true;
     $('stopRecording').disabled = false;
     setRecordingStatus('Recording live broadcast…');
