@@ -516,6 +516,7 @@ async function handleAcceptClick(event) {
       channel = null;
       try { await supabase?.removeChannel(failedChannel); } catch {}
     }
+    if (localRecording) { localRecording.stop(); localRecording = null; }
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
     if (backCameraStream) {
@@ -524,7 +525,7 @@ async function handleAcceptClick(event) {
     }
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
     accept.hidden = false;
-    accept.disabled = false;
+    accept.disabled = recordingEnabled && !recordingConsent.checked;
     $('invite-title').hidden = false;
     $('invite-intro').hidden = false;
     const foot = $('invite-foot');
