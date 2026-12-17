@@ -8,4 +8,4 @@
 
 
 #invitationName{display:block;width:100%;margin:0 0 12px;padding:11px 12px;border:1px solid #405775;border-radius:9px;background:#172940;color:#edf3fc;font:inherit;font-size:13px}.record-opt-in{display:flex!important;align-items:center;gap:9px;margin:0!important;color:#dce8f8;font-size:12px;font-weight:700}.record-opt-in input{width:17px;height:17px;accent-color:#648fff}.camera-choice .record-opt-in+.small-note{margin-top:8px}
-.recordings-nav{color:#9bb7ff;text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap}.recordings-nav:hover{text-decoration:underline}@media(max-width:600px){.recordings-nav{font-size:10px}}
+.recordings-nav{display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border:1px solid #405b82;border-radius:10px;background:#1b2d46;color:#dce8ff;text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap;transition:.15s}.recordings-nav:hover{background:#294366;border-color:#648fff;transform:translateY(-1px)}@media(max-width:600px){.recordings-nav{font-size:10px;padding:9px 11px}}
