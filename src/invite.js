@@ -12,7 +12,6 @@ const invitationName = (params.get('name') || 'Camera recording').replace(/[<>]/
 const accept = $('accept');
 if (recordingEnabled) {
   $('recording-consent').hidden = false;
-  $('recording-name').textContent = invitationName;
 }
 const status = $('status');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
