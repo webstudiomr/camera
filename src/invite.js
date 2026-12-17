@@ -1,4 +1,5 @@
 import './invite.css';
+import { startLocalRecording } from './local-recordings.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -6,7 +7,16 @@ const roomId = params.get('room');
 const roomKey = params.get('key');
 const roomProof = params.get('proof');
 const requestedCamera = params.get('camera') === 'environment' ? 'environment' : 'user';
+const recordingEnabled = params.get('record') === '1';
+const invitationName = (params.get('name') || 'Camera recording').replace(/[<>\\u0000-\\u001f]/g, '').trim().slice(0, 80) || 'Camera recording';
 const accept = $('accept');
+const recordingConsent = $('recording-consent-check');
+if (recordingEnabled) {
+  $('recording-consent').hidden = false;
+  $('recording-name').textContent = invitationName;
+  accept.disabled = true;
+  recordingConsent.addEventListener('change', () => { accept.disabled = !recordingConsent.checked; });
+}
 const status = $('status');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 
@@ -41,6 +51,7 @@ async function loadIceServers() {
 }
 
 let stream = null;
+let localRecording = null;
 let channel = null;
 let peer = null;
 let peerId = '';
@@ -418,6 +429,7 @@ async function receive(message) {
 }
 async function stopBroadcast(notifyViewer = true) {
   stopped = true;
+  if (localRecording) { localRecording.stop(); localRecording = null; }
   if (notifyViewer && channel) {
     try { await send('ended'); } catch {}
   }
@@ -460,6 +472,7 @@ async function acceptInvitation() {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is unavailable. Open this link in a modern browser over HTTPS.');
   say('Waiting for camera and microphone permission…');
   stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: requestedCamera }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24, max: 30 } }, audio: true });
+  if (recordingEnabled) localRecording = await startLocalRecording(stream, invitationName);
   currentFacing = stream.getVideoTracks()[0]?.getSettings().facingMode || requestedCamera;
   stream.getTracks().forEach(addTrackWatchers);
   accept.hidden = true;
@@ -468,6 +481,7 @@ async function acceptInvitation() {
   const foot = $('invite-foot');
   if (foot) foot.hidden = true;
   $('engagement-panel').hidden = false;
+  if (recordingEnabled) $('recordings-link').hidden = false;
   status.hidden = true;
   await requestWakeLock();
   say('');
@@ -539,6 +553,8 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  if (localRecording) { localRecording.stop(); localRecording = null; }
+  stream?.getTracks().forEach(track => track.stop());
   if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
   if (ocrWorker) ocrWorker.terminate().catch(() => {});
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
