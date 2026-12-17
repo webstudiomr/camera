@@ -28,7 +28,7 @@ const incomingToken = params.get('key');
 const incomingProof = params.get('proof');
 app.innerHTML = `
 <div class="shell">
-  <header class="top"><a class="brand" href="/"><span class="logo">◉</span> CamLink</a><span class="secure">PRIVATE · PERMISSION-BASED</span></header>
+  <header class="top"><a class="brand" href="/"><span class="logo">◉</span> CamLink</a><a class="recordings-nav" href="/recordings.html">My recordings</a><span class="secure">PRIVATE · PERMISSION-BASED</span></header>
   <section class="hero"><div class="eyebrow">Connect to a camera remotely</div><h1>Request a camera.<br><span>Get a live view.</span></h1><p>The viewing device creates the link. Open it on the camera device, allow access, and start a live broadcast.</p></section>
   <main class="panel">
     <nav class="tabs"><button class="tab active" data-tab="request">I want to view</button><button class="tab" data-tab="camera">I will share camera</button></nav>
