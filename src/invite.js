@@ -10,12 +10,9 @@ const requestedCamera = params.get('camera') === 'environment' ? 'environment' :
 const recordingEnabled = params.get('record') === '1';
 const invitationName = (params.get('name') || 'Camera recording').replace(/[<>]/g, '').trim().slice(0, 80) || 'Camera recording';
 const accept = $('accept');
-const recordingConsent = $('recording-consent-check');
 if (recordingEnabled) {
   $('recording-consent').hidden = false;
   $('recording-name').textContent = invitationName;
-  accept.disabled = true;
-  recordingConsent.addEventListener('change', () => { accept.disabled = !recordingConsent.checked; });
 }
 const status = $('status');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
@@ -525,7 +522,7 @@ async function handleAcceptClick(event) {
     }
     if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
     accept.hidden = false;
-    accept.disabled = recordingEnabled && !recordingConsent.checked;
+    accept.disabled = false;
     $('invite-title').hidden = false;
     $('invite-intro').hidden = false;
     const foot = $('invite-foot');
