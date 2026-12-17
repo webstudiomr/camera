@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a111e">
+  <title>CamLink — Local Recordings</title>
+</head>
+<body>
+  <main class="recordings-shell">
+    <header><a href="/">◉ CamLink</a><span>CAMERA DEVICE STORAGE</span></header>
+    <h1>My recordings</h1>
+    <p class="intro">Recordings saved in this browser on this device. They are not uploaded to CamLink.</p>
+    <p id="recording-status" role="status">Loading recordings…</p>
+    <section id="recording-list" aria-live="polite"></section>
+    <a class="back-link" href="/">Return to CamLink</a>
+  </main>
+  <script type="module" src="/src/recordings.js"></script>
+</body>
+</html>
