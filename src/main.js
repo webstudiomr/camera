@@ -35,6 +35,7 @@ app.innerHTML = `
     <section class="view active" id="request">
       <div class="section-head"><div><h2>Request a camera connection</h2><p>Create a private link on this device, then open it on the device whose camera you want to use.</p></div><span class="step">01 / VIEWER</span></div>
       <div class="camera-choice"><label for="requestedCamera">Camera on the invited device</label><select id="requestedCamera"><option value="user" selected>Front camera (default)</option><option value="environment">Back camera</option></select><p class="small-note">This preference is included in the invitation. The camera device will request the selected camera when its owner accepts.</p></div>
+      <div class="camera-choice"><label for="invitationName">Invitation name</label><input id="invitationName" type="text" maxlength="80" placeholder="e.g. Office camera"><label class="record-opt-in" for="recordOnCamera"><input id="recordOnCamera" type="checkbox"> Save a recording on the camera device</label><p class="small-note">When enabled, the camera user will see a recording notice and must agree before recording starts. Recordings stay on that device.</p></div>
       <button class="primary" id="createRoom">Generate camera link <span>↗</span></button>
       <div id="requestArea" class="hidden">
         <div class="share-link"><input id="shareUrl" readonly aria-label="Camera connection link"><button class="secondary" id="copyLink">Copy link</button></div>
@@ -360,6 +361,9 @@ $('createRoom').onclick = async () => {
     await connectRoom(roomId, roomKey, 'viewer');
     await send('viewer-ready');
     const link = new URL('/invite.html', location.origin); link.searchParams.set('room', roomId); link.searchParams.set('key', roomKey); link.searchParams.set('proof', roomProof); link.searchParams.set('camera', $('requestedCamera').value === 'environment' ? 'environment' : 'user');
+    const invitationName = $('invitationName').value.trim().slice(0, 80);
+    if (invitationName) link.searchParams.set('name', invitationName);
+    if ($('recordOnCamera').checked) link.searchParams.set('record', '1');
     $('shareUrl').value = link.toString();
     $('requestArea').classList.remove('hidden'); $('createRoom').classList.add('hidden');
     status('viewer', 'Waiting for the camera device to connect…');
