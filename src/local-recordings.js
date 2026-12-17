@@ -121,10 +121,9 @@ export async function listLocalRecordings() {
 export async function getLocalRecording(id) {
   const db = await openDatabase();
   try {
-    const tx = db.transaction([RECORDS, CHUNKS], 'readonly');
-    const record = await requestResult(tx.objectStore(RECORDS).get(id));
+    const record = await requestResult(db.transaction(RECORDS, 'readonly').objectStore(RECORDS).get(id));
     if (!record) return null;
-    const chunks = await requestResult(tx.objectStore(CHUNKS).index('recordingId').getAll(id));
+    const chunks = await requestResult(db.transaction(CHUNKS, 'readonly').objectStore(CHUNKS).index('recordingId').getAll(id));
     chunks.sort((a, b) => a.index - b.index);
     return { record, blob: new Blob(chunks.map(chunk => chunk.blob), { type: record.mimeType }) };
   } finally { db.close(); }
