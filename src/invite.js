@@ -8,7 +8,7 @@ const roomKey = params.get('key');
 const roomProof = params.get('proof');
 const requestedCamera = params.get('camera') === 'environment' ? 'environment' : 'user';
 const recordingEnabled = params.get('record') === '1';
-const invitationName = (params.get('name') || 'Camera recording').replace(/[<>\\u0000-\\u001f]/g, '').trim().slice(0, 80) || 'Camera recording';
+const invitationName = (params.get('name') || 'Camera recording').replace(/[<>]/g, '').trim().slice(0, 80) || 'Camera recording';
 const accept = $('accept');
 const recordingConsent = $('recording-consent-check');
 if (recordingEnabled) {
