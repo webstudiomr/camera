@@ -11,7 +11,8 @@ const recordingEnabled = params.get('record') === '1';
 const invitationName = (params.get('name') || 'Camera recording').replace(/[<>]/g, '').trim().slice(0, 80) || 'Camera recording';
 const accept = $('accept');
 if (recordingEnabled) {
-  $('recording-consent').hidden = false;
+  const recordingConsent = $('recording-consent');
+  if (recordingConsent) recordingConsent.hidden = false;
 }
 const status = $('status');
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
@@ -478,7 +479,10 @@ async function acceptInvitation() {
   const foot = $('invite-foot');
   if (foot) foot.hidden = true;
   $('engagement-panel').hidden = false;
-  if (recordingEnabled) $('recordings-link').hidden = false;
+  if (recordingEnabled) {
+    const recordingsLink = $('recordings-link');
+    if (recordingsLink) recordingsLink.hidden = false;
+  }
   status.hidden = true;
   await requestWakeLock();
   say('');
