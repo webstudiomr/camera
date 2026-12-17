@@ -475,6 +475,7 @@ async function acceptInvitation() {
   accept.hidden = true;
   $('invite-title').hidden = true;
   $('invite-intro').hidden = true;
+  $('recording-consent').hidden = true;
   const foot = $('invite-foot');
   if (foot) foot.hidden = true;
   $('engagement-panel').hidden = false;
